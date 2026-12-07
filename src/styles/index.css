@@ -1,0 +1,139 @@
+@import 'tailwindcss';
+@import '@fontsource/ibm-plex-sans/400.css';
+@import '@fontsource/ibm-plex-sans/500.css';
+@import '@fontsource/ibm-plex-sans/600.css';
+@import '@fontsource-variable/newsreader/opsz.css';
+
+@custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
+
+/*
+ * Palette: a notebook written in blue ballpoint ("tükenmez mavisi").
+ * Paper and graphite carry the page; the pen blue is the only accent.
+ * Money in is green, money out a soft rose ("spend"); the strong red is kept for danger.
+ */
+:root {
+  --paper: #fbfbfc;
+  --surface: #ffffff;
+  --sunken: #f1f2f6;
+  --ink: #18203a;
+  --ink-2: #4a5270;
+  --ink-3: #636a87;
+  --rule: #e3e5ec;
+  --pen: #2340d8;
+  --pen-ink: #ffffff;
+  --pen-soft: #e9edfd;
+  --gain: #12784a;
+  --gain-soft: #e4f3eb;
+  --loss: #c22a3a;
+  --loss-soft: #fbe9eb;
+  --spend: #b5485c;
+  --warn: #8a5800;
+  --warn-soft: #fbf0dc;
+  /* Chart fills, checked with the dataviz validator (light band, colour-blind separation). */
+  --chart-pen: #2340d8;
+  --chart-spend: #b5485c;
+  --shadow: 0 1px 2px rgb(24 32 58 / 0.06), 0 8px 24px -12px rgb(24 32 58 / 0.18);
+  color-scheme: light;
+}
+
+[data-theme='dark'] {
+  --paper: #0e1322;
+  --surface: #151b2e;
+  --sunken: #1b2238;
+  --ink: #e7eaf3;
+  --ink-2: #b6bcce;
+  --ink-3: #9198af;
+  --rule: #273049;
+  --pen: #93a6ff;
+  --pen-ink: #0e1322;
+  --pen-soft: #1f2b57;
+  --gain: #57d598;
+  --gain-soft: #15332b;
+  --loss: #ff8590;
+  --loss-soft: #3b1c24;
+  --spend: #f29aa4;
+  --warn: #f2bd62;
+  --warn-soft: #3a2d15;
+  /* A step darker than the text colours: fills on the dark surface stay inside the chart band. */
+  --chart-pen: #7b8ff5;
+  --chart-spend: #e07386;
+  --shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 12px 32px -12px rgb(0 0 0 / 0.6);
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-paper: var(--paper);
+  --color-surface: var(--surface);
+  --color-sunken: var(--sunken);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-rule: var(--rule);
+  --color-pen: var(--pen);
+  --color-pen-ink: var(--pen-ink);
+  --color-pen-soft: var(--pen-soft);
+  --color-gain: var(--gain);
+  --color-gain-soft: var(--gain-soft);
+  --color-loss: var(--loss);
+  --color-loss-soft: var(--loss-soft);
+  --color-spend: var(--spend);
+  --color-warn: var(--warn);
+  --color-warn-soft: var(--warn-soft);
+  --color-chart-pen: var(--chart-pen);
+  --color-chart-spend: var(--chart-spend);
+  --shadow-lift: var(--shadow);
+  --font-sans: 'IBM Plex Sans', ui-sans-serif, system-ui, sans-serif;
+  --font-display: 'Newsreader Variable', 'Newsreader', Georgia, serif;
+}
+
+@layer base {
+  html {
+    background: var(--paper);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -webkit-tap-highlight-color: transparent;
+  }
+  body {
+    min-height: 100dvh;
+  }
+  ::selection {
+    background: var(--pen-soft);
+  }
+  :focus-visible {
+    outline: 2px solid var(--pen);
+    outline-offset: 2px;
+  }
+  button:not(:disabled),
+  [role='button']:not(:disabled) {
+    cursor: pointer;
+  }
+  input[type='date']::-webkit-calendar-picker-indicator {
+    opacity: 0.55;
+  }
+  [data-theme='dark'] input[type='date']::-webkit-calendar-picker-indicator {
+    filter: invert(1);
+  }
+}
+
+/* Every amount: tabular figures, and blurred while amounts are hidden. */
+.amount {
+  font-variant-numeric: tabular-nums lining-nums;
+  transition: filter 160ms ease;
+}
+[data-hide-amounts] .amount {
+  filter: blur(0.42em);
+}
+
+.font-display {
+  font-optical-sizing: auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    transition-duration: 0ms !important;
+    animation-duration: 0ms !important;
+  }
+}

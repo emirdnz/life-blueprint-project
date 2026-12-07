@@ -1,0 +1,265 @@
+import { Trash2 } from 'lucide-react';
+import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { toast } from 'sonner';
+import { newId, useLedger, useLedgerActions } from '@/data/queries';
+import { todayIso } from '@/domain/dates';
+import { amountToInput, parseAmount } from '@/domain/money';
+import { expandSeries, SERIES_LIMIT, shiftMonths } from '@/domain/series';
+import type { Account, AccountKind, Transaction } from '@/domain/types';
+import { Button } from '@/ui/Button';
+import { Field, Input, Select } from '@/ui/Field';
+import { monthTitle, useIntlLocale, useMoney } from '@/ui/format';
+import { Segmented } from '@/ui/Segmented';
+import { Sheet } from '@/ui/Sheet';
+import { Switch } from '@/ui/Switch';
+
+export function AccountSheet({
+  account,
+  open,
+  onClose,
+  nextOrder,
+}: {
+  account?: Account;
+  open: boolean;
+  onClose: () => void;
+  nextOrder: number;
+}) {
+  const { t, i18n } = useTranslation();
+  const actions = useLedgerActions();
+  const { view } = useLedger();
+  const money = useMoney();
+  const locale = useIntlLocale();
+  const today = view?.today ?? todayIso();
+  const payable = (view?.accounts ?? []).filter(
+    (a) => !a.archived && (a.kind === 'bank' || a.kind === 'cash' || a.kind === 'card'),
+  );
+  const [name, setName] = useState(account?.name ?? '');
+  const [kind, setKind] = useState<AccountKind>(account?.kind ?? 'bank');
+  const [opening, setOpening] = useState(
+    account ? amountToInput(account.openingBalance, i18n.language) : '',
+  );
+  const [archived, setArchived] = useState(account?.archived ?? false);
+  const [touched, setTouched] = useState(false);
+  // A debt that is already half paid: what is left, as monthly payments from today on.
+  const [instalment, setInstalment] = useState('');
+  const [left, setLeft] = useState('');
+  const [nextDue, setNextDue] = useState(() => shiftMonths(today, 1));
+  const [payFrom, setPayFrom] = useState(
+    () => (payable.find((a) => a.kind === 'bank') ?? payable[0])?.id ?? '',
+  );
+  const instalmentValue = instalment.trim() ? parseAmount(instalment) : null;
+  const leftCount = Math.min(SERIES_LIMIT, Number.parseInt(left, 10) || 0);
+  const plan =
+    !account &&
+    kind === 'loan' &&
+    instalmentValue !== null &&
+    instalmentValue > 0 &&
+    leftCount >= 1 &&
+    Boolean(payFrom) &&
+    Boolean(nextDue);
+  const planDebt = plan ? instalmentValue * leftCount : 0;
+  const openingValue = opening.trim() ? parseAmount(opening) : plan ? -planDebt : 0;
+
+  const save = async () => {
+    setTouched(true);
+    if (!name.trim() || openingValue === null) return;
+    const stamp = new Date().toISOString();
+    const id = account?.id ?? newId();
+    await actions.saveAccount({
+      id,
+      name: name.trim(),
+      kind,
+      openingBalance: openingValue,
+      order: account?.order ?? nextOrder,
+      archived,
+      createdAt: account?.createdAt ?? stamp,
+      updatedAt: stamp,
+    });
+    if (plan) {
+      const first: Transaction = {
+        id: newId(),
+        kind: 'transfer',
+        amount: instalmentValue,
+        accountId: payFrom,
+        toAccountId: id,
+        date: nextDue,
+        status: 'planned',
+        note: name.trim(),
+        createdAt: stamp,
+        updatedAt: stamp,
+      };
+      await actions.saveTransactions(expandSeries(first, 'monthly', leftCount, today, newId));
+    }
+    onClose();
+  };
+
+  const remove = async () => {
+    if (!account) return;
+    const removed = await actions.deleteAccount(account.id);
+    onClose();
+    if (removed) {
+      toast(t('accounts.deleted', { name: account.name }), {
+        action: { label: t('tx.undo'), onClick: () => void actions.restoreAccount(removed) },
+      });
+    }
+  };
+
+  return (
+    <Sheet
+      open={open}
+      onOpenChange={(next) => !next && onClose()}
+      title={t(account ? 'accounts.editTitle' : 'accounts.newTitle')}
+    >
+      <form
+        className="flex flex-col gap-5"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void save();
+        }}
+      >
+        <Field
+          label={t('accounts.name')}
+          error={touched && !name.trim() ? t('accounts.name') : undefined}
+        >
+          {(id) => (
+            <Input
+              id={id}
+              value={name}
+              maxLength={80}
+              autoFocus={!account}
+              onChange={(e) => setName(e.target.value)}
+            />
+          )}
+        </Field>
+        <div className="flex flex-col gap-2">
+          <span className="text-sm font-medium text-ink-2">{t('accounts.kind')}</span>
+          <Segmented
+            label={t('accounts.kind')}
+            value={kind}
+            onChange={setKind}
+            options={(['cash', 'bank', 'card', 'savings', 'loan', 'person'] as const).map((k) => ({
+              value: k,
+              label: t(`accounts.kinds.${k}`),
+            }))}
+            className="w-full overflow-x-auto"
+            size="sm"
+          />
+        </div>
+        {(kind === 'loan' || kind === 'person') && (
+          <p className="-mt-2 text-sm text-ink-3">
+            {t(kind === 'loan' ? 'accounts.loanKindHint' : 'accounts.personKindHint')}
+          </p>
+        )}
+        {kind === 'loan' && !account && (
+          <fieldset className="flex flex-col gap-4 rounded-xl bg-sunken p-4">
+            <legend className="sr-only">{t('accounts.planLead')}</legend>
+            <p className="text-sm text-ink-2">{t('accounts.planLead')}</p>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field
+                label={t('accounts.instalment')}
+                error={
+                  touched && instalment.trim() && instalmentValue === null
+                    ? t('tx.amountInvalid')
+                    : undefined
+                }
+              >
+                {(fid) => (
+                  <Input
+                    id={fid}
+                    inputMode="decimal"
+                    className="amount"
+                    value={instalment}
+                    placeholder="0"
+                    onChange={(e) => setInstalment(e.target.value)}
+                  />
+                )}
+              </Field>
+              <Field label={t('accounts.left')}>
+                {(fid) => (
+                  <Input
+                    id={fid}
+                    inputMode="numeric"
+                    value={left}
+                    placeholder="24"
+                    onChange={(e) => setLeft(e.target.value.replace(/\D/g, '').slice(0, 3))}
+                  />
+                )}
+              </Field>
+              <Field label={t('accounts.nextDue')}>
+                {(fid) => (
+                  <Input
+                    id={fid}
+                    type="date"
+                    lang={locale}
+                    value={nextDue}
+                    onChange={(e) => setNextDue(e.target.value)}
+                  />
+                )}
+              </Field>
+              <Field label={t('accounts.payFrom')}>
+                {(fid) => (
+                  <Select id={fid} value={payFrom} onChange={(e) => setPayFrom(e.target.value)}>
+                    {payable.map((a) => (
+                      <option key={a.id} value={a.id}>
+                        {a.name}
+                      </option>
+                    ))}
+                  </Select>
+                )}
+              </Field>
+            </div>
+            {plan && (
+              <p className="amount text-sm text-ink-2">
+                {t('accounts.planPreview', {
+                  debt: money(opening.trim() && openingValue !== null ? -openingValue : planDebt),
+                  n: leftCount,
+                  last: monthTitle(shiftMonths(nextDue, leftCount - 1), locale),
+                })}
+              </p>
+            )}
+          </fieldset>
+        )}
+        <Field
+          label={t('accounts.opening')}
+          hint={t(
+            kind === 'loan' && !account
+              ? 'accounts.openingLoanHint'
+              : kind === 'person'
+                ? 'accounts.openingPersonHint'
+                : 'accounts.openingHint',
+          )}
+          error={touched && openingValue === null ? t('tx.amountInvalid') : undefined}
+        >
+          {(id) => (
+            <Input
+              id={id}
+              inputMode="decimal"
+              className="amount"
+              value={opening}
+              placeholder="0"
+              onChange={(e) => setOpening(e.target.value)}
+            />
+          )}
+        </Field>
+        {account && (
+          <label className="flex items-center justify-between gap-4 rounded-xl bg-sunken px-4 py-3">
+            <span className="text-[0.9375rem] font-medium">{t('accounts.archive')}</span>
+            <Switch checked={archived} onCheckedChange={setArchived} />
+          </label>
+        )}
+        <div className="flex items-center gap-3 pt-1">
+          {account && (
+            <Button variant="danger" onClick={() => void remove()}>
+              <Trash2 />
+              {t('accounts.delete')}
+            </Button>
+          )}
+          <Button type="submit" variant="primary" className="ml-auto min-w-32">
+            {t('tx.save')}
+          </Button>
+        </div>
+      </form>
+    </Sheet>
+  );
+}

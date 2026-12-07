@@ -1,0 +1,20 @@
+# dependencies and output
+node_modules/
+dist/
+coverage/
+playwright-report/
+test-results/
+*.tsbuildinfo
+server/.data/
+
+# local and secret
+.env
+.env.*
+!.env.example
+*.local
+.DS_Store
+
+# personal backups never go into the repository
+yedekler/
+finans-defterim-*.json
+life-blueprint-*.json

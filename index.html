@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="description" content="A calm personal finance ledger: see how much you can spend today and plan the days ahead." />
+    <meta name="theme-color" content="#fbfbfc" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0e1322" media="(prefers-color-scheme: dark)" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-title" content="Blueprint" />
+    <title>Life Blueprint Project</title>
+    <script>
+      // Apply theme and language before the first paint — no flash of the wrong theme.
+      (function () {
+        var prefs = {};
+        try { prefs = JSON.parse(localStorage.getItem('fd.prefs') || '{}'); } catch (e) { console.warn(e); }
+        var dark = prefs.theme === 'dark' || (prefs.theme !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
+        document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+        if (prefs.hideAmounts) document.documentElement.dataset.hideAmounts = '';
+        if (prefs.locale) document.documentElement.lang = prefs.locale;
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

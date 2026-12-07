@@ -1,0 +1,286 @@
+/// <reference lib="dom" />
+import { expect, test, type Locator, type Page } from '@playwright/test';
+
+/** The main screens, in the order of the navigation. */
+const SCREENS = ['/', '/transactions', '/budget', '/reports', '/accounts', '/settings'];
+const TOURS = ['today', 'transactions', 'budget', 'reports', 'accounts', 'settings'];
+
+/** Opens the demo ledger in English with every tour already seen. */
+async function openDemo(
+  page: Page,
+  prefs: { hideAmounts?: boolean; toursSeen?: string[]; calendar?: boolean } = {},
+) {
+  await page.goto('/');
+  await page.evaluate(
+    (stored) => {
+      localStorage.clear();
+      localStorage.setItem('fd.prefs', stored);
+    },
+    JSON.stringify({
+      locale: 'en',
+      theme: 'light',
+      toursSeen: TOURS,
+      hideAmounts: false,
+      ...prefs,
+    }),
+  );
+  await page.reload();
+  await page.getByLabel('Username').fill('demo');
+  await page.getByLabel('Password').fill('demo');
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  // The sign-in page itself shows a preview of Today: wait for the app's own navigation instead.
+  await expect(page.getByRole('link', { name: 'Budget' })).toBeVisible();
+}
+
+/** Opens a screen of the signed-in app and waits until it is drawn with its own fonts. */
+async function visit(page: Page, path: string) {
+  await page.goto(path);
+  await expect(page.getByRole('link', { name: 'Budget' })).toBeVisible();
+  await expect(page.locator('main h1').first()).toBeVisible();
+  await page.evaluate(async () => {
+    await document.fonts.ready;
+  });
+}
+
+const middle = async (target: Locator) => {
+  const box = await target.boundingBox();
+  if (!box) throw new Error(`${target} is not on screen.`);
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+};
+
+/** Picks something up with the mouse and lets it go on a target, which may appear only while dragging. */
+async function drag(page: Page, from: Locator, to: Locator) {
+  const start = await middle(from);
+  await page.mouse.move(start.x, start.y);
+  await page.mouse.down();
+  await page.mouse.move(start.x + 12, start.y + 12, { steps: 4 });
+  await expect(to).toBeVisible();
+  const end = await middle(to);
+  await page.mouse.move(end.x, end.y, { steps: 12 });
+  await page.mouse.up();
+}
+
+test('a wrong password keeps the ledger closed', async ({ page }) => {
+  await page.goto('/');
+  await page.getByLabel('Username').fill('demo');
+  await page.getByLabel('Password').fill('nope');
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await expect(page.getByText(/Wrong username or password/)).toBeVisible();
+});
+
+test('every screen fits the window: no page scroll on a desktop, no sideways scroll on a phone', async ({
+  page,
+  isMobile,
+}) => {
+  if (isMobile) await page.setViewportSize({ width: 360, height: 780 });
+  await openDemo(page);
+  const overflow = () =>
+    page.evaluate(() => ({
+      tall: document.documentElement.scrollHeight - window.innerHeight,
+      wide: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    }));
+  for (const path of SCREENS) {
+    await visit(page, path);
+    await expect
+      .poll(async () => (await overflow()).wide, { message: `${path} scrolls sideways` })
+      .toBeLessThanOrEqual(0);
+    if (!isMobile) {
+      await expect
+        .poll(async () => (await overflow()).tall, { message: `${path} is taller than the window` })
+        .toBeLessThanOrEqual(0);
+    }
+  }
+});
+
+test('private mode blurs every amount on every screen', async ({ page }) => {
+  await openDemo(page, { hideAmounts: true });
+  // The year report always has enough data for its "more categories" line; a month may not.
+  for (const path of [...SCREENS, '/reports?span=year']) {
+    await visit(page, path);
+    const exposed = await page.evaluate(() => {
+      const money = /[$₺€£]\s?\d/;
+      return (
+        [...document.querySelectorAll('main *')]
+          .filter((el) => el.children.length === 0 && money.test(el.textContent ?? ''))
+          // Tables kept for screen readers (`.sr-only`) are not on screen, so they need no blur.
+          .filter((el) => !el.closest('.amount, .sr-only'))
+          .map((el) => el.textContent?.trim())
+      );
+    });
+    expect(exposed, `${path} shows amounts in private mode`).toEqual([]);
+  }
+});
+
+test.describe('on a desktop', () => {
+  test.skip(
+    ({ isMobile }) => isMobile,
+    'The one-line entry and mouse dragging are desktop features.',
+  );
+
+  test('a one-line entry is saved and can be undone', async ({ page }) => {
+    await openDemo(page);
+    await page.getByLabel('Quick entry').fill('kiwi 4.50');
+    await page.getByLabel('Quick entry').press('Enter');
+    await expect(page.getByText(/^Saved: kiwi/i)).toBeVisible();
+    await expect(page.locator('main').getByText(/^kiwi$/i)).toBeVisible();
+    await page.getByRole('button', { name: 'Undo' }).click();
+    await expect(page.locator('main').getByText(/^kiwi$/i)).toHaveCount(0);
+  });
+
+  test('a planned payment can be marked done from Today', async ({ page }) => {
+    await openDemo(page);
+    const done = page.getByRole('button', { name: /^Done: / }).first();
+    const title = ((await done.getAttribute('aria-label')) ?? '').replace(/^Done: /, '');
+    await done.click();
+    await expect(page.getByText(`Saved: ${title}`, { exact: false })).toBeVisible();
+  });
+
+  test('dropping one envelope on another moves money between their limits', async ({ page }) => {
+    await openDemo(page);
+    await visit(page, '/budget');
+    // The meter sits inside the envelope's button, which hides it from the accessibility tree.
+    const limitOf = async (name: string) =>
+      Number(
+        await page.locator(`[role=meter][aria-label="${name}"]`).getAttribute('aria-valuemax'),
+      );
+    const before = { from: await limitOf('Groceries'), to: await limitOf('Transport') };
+
+    await drag(
+      page,
+      page.getByRole('button', { name: 'Groceries' }),
+      page.getByRole('button', { name: 'Transport' }),
+    );
+
+    const dialog = page.getByRole('dialog', { name: 'Move between envelopes' });
+    await expect(dialog).toBeVisible();
+    await dialog.getByLabel('Amount').fill('50');
+    await dialog.getByRole('button', { name: 'Save' }).click();
+    await expect(page.getByText('$50 moved: Groceries → Transport')).toBeVisible();
+    expect(await limitOf('Groceries')).toBe(before.from - 5000);
+    expect(await limitOf('Transport')).toBe(before.to + 5000);
+  });
+
+  test('dropping an envelope on a goal sends its spare money there, and undo brings it back', async ({
+    page,
+  }) => {
+    await openDemo(page);
+    await visit(page, '/budget');
+    const limit = page.locator('[role=meter][aria-label="Groceries"]');
+    const before = Number(await limit.getAttribute('aria-valuemax'));
+    await drag(
+      page,
+      page.getByRole('button', { name: 'Groceries' }),
+      page.locator('[data-tour=goals] li').first(),
+    );
+    const dialog = page.getByRole('dialog', { name: /^Send to / });
+    await dialog.getByLabel('Amount').fill('20');
+    await dialog.getByRole('button', { name: 'Save' }).click();
+    await expect(page.getByText(/^\$20 moved: Groceries/)).toBeVisible();
+    await expect(limit).toHaveAttribute('aria-valuemax', String(before - 2000));
+    await page.getByRole('button', { name: 'Undo' }).click();
+    await expect(limit).toHaveAttribute('aria-valuemax', String(before));
+  });
+
+  test('a goal is offered what this month can spare, whichever month is open', async ({ page }) => {
+    await openDemo(page);
+    await visit(page, '/budget');
+    const offered = async () => {
+      await drag(
+        page,
+        page.getByRole('button', { name: 'Groceries' }),
+        page.locator('[data-tour=goals] li').first(),
+      );
+      const dialog = page.getByRole('dialog', { name: /^Send to / });
+      const amount = await dialog.getByLabel('Amount').inputValue();
+      await page.keyboard.press('Escape');
+      await expect(dialog).toHaveCount(0);
+      return amount;
+    };
+    const now = await offered();
+    await page.getByRole('button', { name: 'Next month' }).click();
+    await expect(page.getByRole('button', { name: 'This month' })).toBeVisible();
+    expect(await offered()).toBe(now);
+  });
+
+  test('an entry can be picked together from the parts under the one-line entry', async ({
+    page,
+  }) => {
+    await openDemo(page);
+    await page.getByLabel('Quick entry').click();
+    const parts = page.getByRole('group', { name: 'Parts of the entry' });
+    await parts.getByRole('button', { name: 'Where?' }).click();
+    await page.locator('form').getByRole('button', { name: 'Transport' }).click();
+    // Without an amount yet, the amount is asked for next.
+    await page.locator('form').getByRole('textbox', { name: 'Amount' }).fill('7.25');
+    await parts.getByRole('button', { name: 'Cash' }).click();
+    await page.locator('form').getByRole('button', { name: 'Credit card' }).click();
+    await expect(parts).toContainText('$7.25');
+    await expect(parts).toContainText('Credit card');
+    await page.keyboard.press('Enter');
+    await expect(page.getByText(/^Saved: Transport .\$7\.25/)).toBeVisible();
+  });
+
+  test('a plan is paid, moved and charged elsewhere by dropping it', async ({ page }) => {
+    await openDemo(page);
+    await visit(page, '/transactions');
+    const toCome = page.getByRole('region', { name: 'To come' });
+    const done = page.getByRole('region', { name: 'Done' });
+    const first = toCome.getByRole('listitem').first().getByRole('button').first();
+    const name = ((await first.getAttribute('title')) ?? '').replace(/ \(.*\)$/, '');
+    await drag(page, first, done);
+    await expect(page.getByText(`Saved: ${name}`, { exact: false })).toBeVisible();
+    await page.getByRole('button', { name: 'Undo' }).first().click();
+
+    // What already happened goes to another account, and another entry to a later day.
+    const spent = done.getByRole('listitem').filter({ hasText: 'Cash' }).first();
+    const row = spent.getByRole('button').first();
+    await drag(page, row, page.locator('.fixed span', { hasText: 'Credit card' }).last());
+    await expect(page.getByText(/^Now under Credit card: /)).toBeVisible();
+    await drag(
+      page,
+      done.getByRole('listitem').nth(1).getByRole('button').first(),
+      page.locator('[data-tour=days] button').nth(27),
+    );
+    await expect(page.getByText(/^Moved to /)).toBeVisible();
+  });
+
+  test('dropping one account on another opens a transfer between them', async ({ page }) => {
+    await openDemo(page);
+    await visit(page, '/accounts');
+    await drag(
+      page,
+      page.getByRole('button', { name: /^Bank|^Checking/ }).first(),
+      page.getByRole('button', { name: /^Credit card/ }).first(),
+    );
+    const dialog = page.getByRole('dialog', { name: 'New entry' });
+    await expect(dialog.getByLabel('To', { exact: true })).toHaveValue('acc-card');
+    await expect(dialog.getByLabel('From', { exact: true })).toHaveValue('acc-bank');
+  });
+
+  test('every screen shows itself around once, and again from its "?"', async ({ page }) => {
+    await openDemo(page, { toursSeen: ['today'] });
+    const tour = page.locator('.driver-popover');
+    await visit(page, '/budget');
+    await expect(tour).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(tour).toHaveCount(0);
+    await visit(page, '/budget');
+    await page.getByRole('button', { name: 'Show me this screen' }).click();
+    await expect(tour).toContainText('What is left in the envelopes');
+  });
+
+  test('after the first visit the app opens without a connection', async ({ page, context }) => {
+    await openDemo(page);
+    await page.evaluate(async () => {
+      await navigator.serviceWorker.ready;
+    });
+    await page.reload();
+    await expect
+      .poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller)))
+      .toBe(true);
+    await context.setOffline(true);
+    await visit(page, '/budget');
+    await expect(page.locator('main h1').first()).toHaveText('Budget');
+    await context.setOffline(false);
+  });
+});
