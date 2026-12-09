@@ -52,6 +52,20 @@ Savings goals work out the monthly amount and can plan the transfers for you.
 Month and year reports, compared with the same days of the month before. Loans count down their
 instalments, and money a friend owes you is kept apart from your own.
 
+### Money, debts and pay, in plain words
+
+The menu follows the questions a working person asks. **Wallet** holds cash, bank and savings;
+**Debts** holds cards, loans and people, with what you owe written without a minus sign, and a loan's
+instalments can be corrected later (amount, how many are left, the date, the paying account).
+**My pay** works out what the month has earned — monthly, daily or hourly pay, overtime, unpaid leave —
+next to the pay and advances already received; **Work and leave** is a month calendar for hours,
+overtime and days off. **Journal** keeps daily notes and plans for life and career.
+
+### Any stretch of time
+
+Reports open on this month, last month, the last 30, 60 or 90 days, this year or the last one, two or
+three years, or any range you pick; any month or year is one click away, here and in Activity.
+
 ### On every device, with or without a connection
 
 ![Three phone screens: Today, Budget, and Activity in the dark theme.](docs/screenshots/phones.png)

@@ -312,7 +312,7 @@ function AccountsCard({ view, className }: { view: LedgerView; className?: strin
   return (
     <ListCard
       title={t('today.accountsCard')}
-      to="/accounts"
+      to="/wallet"
       more={accounts.length - ROWS}
       className={className}
     >

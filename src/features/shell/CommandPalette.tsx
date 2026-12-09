@@ -6,7 +6,11 @@ import {
   Compass,
   Eye,
   House,
-  Landmark,
+  Banknote,
+  BookOpen,
+  Clock,
+  CreditCard,
+  Wallet,
   Languages,
   Plus,
   Settings,
@@ -127,8 +131,20 @@ export function CommandPalette({
           <Item icon={<ChartColumnBig />} onSelect={() => run(() => navigate('/reports'))}>
             {t('nav.reports')}
           </Item>
-          <Item icon={<Landmark />} onSelect={() => run(() => navigate('/accounts'))}>
-            {t('nav.accounts')}
+          <Item icon={<Wallet />} onSelect={() => run(() => navigate('/wallet'))}>
+            {t('nav.wallet')}
+          </Item>
+          <Item icon={<CreditCard />} onSelect={() => run(() => navigate('/debts'))}>
+            {t('nav.debts')}
+          </Item>
+          <Item icon={<Banknote />} onSelect={() => run(() => navigate('/salary'))}>
+            {t('nav.salary')}
+          </Item>
+          <Item icon={<Clock />} onSelect={() => run(() => navigate('/work'))}>
+            {t('nav.work')}
+          </Item>
+          <Item icon={<BookOpen />} onSelect={() => run(() => navigate('/journal'))}>
+            {t('nav.journal')}
           </Item>
           <Item icon={<Settings />} onSelect={() => run(() => navigate('/settings'))}>
             {t('nav.settings')}

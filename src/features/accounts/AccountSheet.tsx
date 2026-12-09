@@ -19,11 +19,14 @@ export function AccountSheet({
   open,
   onClose,
   nextOrder,
+  defaultKind,
 }: {
   account?: Account;
   open: boolean;
   onClose: () => void;
   nextOrder: number;
+  /** The kind a new account starts with; the debts screen starts with a card. */
+  defaultKind?: AccountKind;
 }) {
   const { t, i18n } = useTranslation();
   const actions = useLedgerActions();
@@ -35,23 +38,35 @@ export function AccountSheet({
     (a) => !a.archived && (a.kind === 'bank' || a.kind === 'cash' || a.kind === 'card'),
   );
   const [name, setName] = useState(account?.name ?? '');
-  const [kind, setKind] = useState<AccountKind>(account?.kind ?? 'bank');
+  const [kind, setKind] = useState<AccountKind>(account?.kind ?? defaultKind ?? 'bank');
   const [opening, setOpening] = useState(
     account ? amountToInput(account.openingBalance, i18n.language) : '',
   );
   const [archived, setArchived] = useState(account?.archived ?? false);
   const [touched, setTouched] = useState(false);
+  // The instalments still to pay on an existing loan; editing the plan rebuilds them.
+  const planned = account
+    ? (view?.transactions ?? [])
+        .filter(
+          (tx) =>
+            tx.status === 'planned' && tx.kind === 'transfer' && tx.toAccountId === account.id,
+        )
+        .sort((a, b) => a.date.localeCompare(b.date))
+    : [];
+  const firstPlanned = planned[0];
   // A debt that is already half paid: what is left, as monthly payments from today on.
-  const [instalment, setInstalment] = useState('');
-  const [left, setLeft] = useState('');
-  const [nextDue, setNextDue] = useState(() => shiftMonths(today, 1));
+  const [instalment, setInstalment] = useState(() =>
+    firstPlanned ? amountToInput(firstPlanned.amount, i18n.language) : '',
+  );
+  const [left, setLeft] = useState(() => (planned.length ? String(planned.length) : ''));
+  const [nextDue, setNextDue] = useState(() => firstPlanned?.date ?? shiftMonths(today, 1));
   const [payFrom, setPayFrom] = useState(
-    () => (payable.find((a) => a.kind === 'bank') ?? payable[0])?.id ?? '',
+    () =>
+      firstPlanned?.accountId ?? (payable.find((a) => a.kind === 'bank') ?? payable[0])?.id ?? '',
   );
   const instalmentValue = instalment.trim() ? parseAmount(instalment) : null;
   const leftCount = Math.min(SERIES_LIMIT, Number.parseInt(left, 10) || 0);
   const plan =
-    !account &&
     kind === 'loan' &&
     instalmentValue !== null &&
     instalmentValue > 0 &&
@@ -59,7 +74,15 @@ export function AccountSheet({
     Boolean(payFrom) &&
     Boolean(nextDue);
   const planDebt = plan ? instalmentValue * leftCount : 0;
-  const openingValue = opening.trim() ? parseAmount(opening) : plan ? -planDebt : 0;
+  const openingValue = opening.trim() ? parseAmount(opening) : plan && !account ? -planDebt : 0;
+  // On an existing loan the plan is rebuilt only when something in it changed.
+  const planChanged =
+    plan &&
+    (!firstPlanned ||
+      firstPlanned.amount !== instalmentValue ||
+      planned.length !== leftCount ||
+      firstPlanned.date !== nextDue ||
+      firstPlanned.accountId !== payFrom);
 
   const save = async () => {
     setTouched(true);
@@ -76,7 +99,8 @@ export function AccountSheet({
       createdAt: account?.createdAt ?? stamp,
       updatedAt: stamp,
     });
-    if (plan) {
+    if (plan && (!account || planChanged)) {
+      if (planned.length) await actions.deleteTransactions(planned.map((tx) => tx.id));
       const first: Transaction = {
         id: newId(),
         kind: 'transfer',
@@ -151,10 +175,14 @@ export function AccountSheet({
             {t(kind === 'loan' ? 'accounts.loanKindHint' : 'accounts.personKindHint')}
           </p>
         )}
-        {kind === 'loan' && !account && (
+        {kind === 'loan' && (
           <fieldset className="flex flex-col gap-4 rounded-xl bg-sunken p-4">
-            <legend className="sr-only">{t('accounts.planLead')}</legend>
-            <p className="text-sm text-ink-2">{t('accounts.planLead')}</p>
+            <legend className="sr-only">
+              {t(account ? 'accounts.planEdit' : 'accounts.planLead')}
+            </legend>
+            <p className="text-sm text-ink-2">
+              {t(account ? 'accounts.planEdit' : 'accounts.planLead')}
+            </p>
             <div className="grid gap-4 sm:grid-cols-2">
               <Field
                 label={t('accounts.instalment')}

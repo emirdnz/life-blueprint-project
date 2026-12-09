@@ -104,4 +104,51 @@ describe('buildReport', () => {
       360000000,
     );
   });
+
+  it('uses daily buckets and the same length previous range for a short custom period', () => {
+    const entries = [
+      tx({ kind: 'income', amount: 1000, date: '2026-11-21' }),
+      tx({ amount: 200, date: '2026-12-03', categoryId: 'cat-groceries' }),
+    ];
+    const r = buildReport(accounts, entries, 'month', '2026-12-05', '2026-12-05', {
+      from: '2026-12-01',
+      to: '2026-12-10',
+    });
+
+    expect(r.span).toBe('month');
+    expect(r.buckets).toHaveLength(10);
+    expect(r.previous).toEqual({ income: 1000, expense: 0, debt: 0, saved: 0 });
+    expect(r.buckets[2]?.out).toBe(200);
+  });
+
+  it('uses monthly buckets across custom ranges longer than 62 days', () => {
+    const entries = [
+      tx({ kind: 'income', amount: 1000, date: '2026-10-15' }),
+      tx({ amount: 200, date: '2027-01-14', categoryId: 'cat-groceries' }),
+    ];
+    const r = buildReport(accounts, entries, 'month', '2026-10-15', '2027-01-05', {
+      from: '2026-10-15',
+      to: '2027-01-14',
+    });
+
+    expect(r.span).toBe('year');
+    expect(r.buckets.map((bucket) => bucket.start)).toEqual([
+      '2026-10-01',
+      '2026-11-01',
+      '2026-12-01',
+      '2027-01-01',
+    ]);
+    expect(r.flow.income).toBe(1000);
+    expect(r.buckets[3]?.out).toBe(200);
+  });
+
+  it('keeps a 62-day custom range in daily buckets', () => {
+    const r = buildReport(accounts, [], 'month', '2026-01-01', '2026-01-01', {
+      from: '2026-01-01',
+      to: '2026-03-03',
+    });
+
+    expect(r.span).toBe('month');
+    expect(r.buckets).toHaveLength(62);
+  });
 });

@@ -1,10 +1,19 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { useMemo, useState, type ReactNode } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router';
 import { useLedger } from '@/data/queries';
-import { todayIso } from '@/domain/dates';
-import { buildReport, change, shiftPeriod, type Span } from '@/domain/report';
+import {
+  addDaysIso,
+  daysBetween,
+  isValidIso,
+  monthEnd,
+  monthStart,
+  todayIso,
+} from '@/domain/dates';
+import { buildReport, change, periodBounds, shiftPeriod, type Span } from '@/domain/report';
+import { previousRange, presetRange, type DateRange, type PeriodPreset } from '@/domain/period';
+import type { IsoDate } from '@/domain/types';
 import { Amount } from '@/ui/Amount';
 import { Button } from '@/ui/Button';
 import { CategoryIcon } from '@/ui/CategoryIcon';
@@ -17,17 +26,28 @@ import {
   useMoney,
   useTransactionTitle,
 } from '@/ui/format';
-import { Segmented } from '@/ui/Segmented';
+import { PeriodPicker } from '@/ui/PeriodPicker';
 import { usePhone } from '@/ui/useMediaQuery';
 import { ScreenTitle } from '../shell/ScreenTitle';
 import { ReportChart } from './ReportChart';
 
 const card = 'rounded-2xl border border-rule bg-surface';
 const TOP = 5;
+const presets: readonly PeriodPreset[] = [
+  'thisMonth',
+  'lastMonth',
+  'last30',
+  'last60',
+  'last90',
+  'thisYear',
+  'last1y',
+  'last2y',
+  'last3y',
+];
 
 /**
- * "How did it go?" for a month or a year: in, out, kept and the savings rate against the same
- * stretch before, spending by day or by month, where the money went, and a few plain facts.
+ * "How did it go?" for a selected period: in, out, kept and the savings rate against the period
+ * before, spending by day or by month, where the money went, and a few plain facts.
  * On a laptop screen the whole report fits without scrolling.
  */
 export function ReportsScreen() {
@@ -39,27 +59,91 @@ export function ReportsScreen() {
   const categoryLabel = useCategoryLabel();
   const title = useTransactionTitle();
   const [params, setParams] = useSearchParams();
-  const span: Span = params.get('span') === 'year' ? 'year' : 'month';
-  const [anchor, setAnchor] = useState(() => view?.today ?? todayIso());
+  const today = view?.today ?? todayIso();
+  const presetParam = params.get('p');
+  const preset = presets.find((item) => item === presetParam);
+  const fromParam = params.get('from');
+  const toParam = params.get('to');
+  const hasRange = Boolean(
+    fromParam && toParam && isValidIso(fromParam) && isValidIso(toParam) && fromParam <= toParam,
+  );
+  const legacySpan: Span = params.get('span') === 'year' ? 'year' : 'month';
+  const selection = useMemo(() => {
+    if (preset)
+      return {
+        range: presetRange(preset, today),
+        preset,
+        legacy: false,
+        kind: kindForPreset(preset),
+      };
+    if (hasRange) {
+      const range = { from: fromParam as IsoDate, to: toParam as IsoDate };
+      return { range, preset: undefined, legacy: false, kind: kindForRange(range) };
+    }
+    const kind: Span = legacySpan;
+    return {
+      range: periodBounds(kind, today),
+      preset: undefined,
+      legacy: true,
+      kind,
+    };
+  }, [preset, today, hasRange, fromParam, toParam, legacySpan]);
+  const span: Span = selection.kind === 'year' ? 'year' : 'month';
+  const setSelection = (range: DateRange, nextPreset?: PeriodPreset) => {
+    const next = new URLSearchParams(params);
+    next.delete('p');
+    next.delete('from');
+    next.delete('to');
+    next.delete('span');
+    if (nextPreset) next.set('p', nextPreset);
+    else {
+      next.set('from', range.from);
+      next.set('to', range.to);
+    }
+    setParams(next, { replace: true });
+  };
+  const navigate = (step: number) => {
+    let range: DateRange;
+    if (selection.kind === 'month' || selection.kind === 'year') {
+      const anchor = shiftPeriod(selection.kind, selection.range.from, step);
+      range = periodBounds(selection.kind, anchor);
+    } else if (step < 0) {
+      range = previousRange(selection.range.from, selection.range.to);
+    } else {
+      const from = addDaysIso(selection.range.to, 1);
+      range = { from, to: addDaysIso(from, daysBetween(selection.range.from, selection.range.to)) };
+    }
+    setSelection(range);
+  };
   const report = useMemo(
     () =>
-      view ? buildReport(view.accounts, view.transactions, span, anchor, view.today) : undefined,
-    [view, span, anchor],
+      view
+        ? buildReport(
+            view.accounts,
+            view.transactions,
+            span,
+            selection.range.from,
+            view.today,
+            selection.legacy ? undefined : selection.range,
+          )
+        : undefined,
+    [view, span, selection],
   );
 
   if (!view || !report) return null;
   const percent = (v: number) =>
     new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 0 }).format(v);
-  const period = span === 'month' ? monthTitle(report.from, locale) : report.from.slice(0, 4);
   const vs = report.previous
     ? t(
-        span === 'month'
-          ? report.current
-            ? 'report.vsMonthSoFar'
-            : 'report.vsMonth'
-          : report.current
-            ? 'report.vsYearSoFar'
-            : 'report.vsYear',
+        selection.legacy
+          ? span === 'month'
+            ? report.current
+              ? 'report.vsMonthSoFar'
+              : 'report.vsMonth'
+            : report.current
+              ? 'report.vsYearSoFar'
+              : 'report.vsYear'
+          : 'report.vsRange',
       )
     : undefined;
   const prevOut = report.previous ? report.previous.expense + report.previous.debt : undefined;
@@ -80,44 +164,28 @@ export function ReportsScreen() {
       <header className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
         <ScreenTitle screen="reports">{t('report.title')}</ScreenTitle>
         <div data-tour="period" className="flex flex-wrap items-center gap-2">
-          <Segmented
-            size="sm"
-            label={t('report.title')}
-            value={span}
-            onChange={(next) =>
-              setParams(next === 'year' ? { span: 'year' } : {}, { replace: true })
-            }
-            options={[
-              { value: 'month', label: t('report.month') },
-              { value: 'year', label: t('report.year') },
-            ]}
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label={t('report.prev')}
+            onClick={() => navigate(-1)}
+          >
+            <ChevronLeft />
+          </Button>
+          <PeriodPicker
+            value={selection.range}
+            today={view.today}
+            preset={selection.preset}
+            onSelect={setSelection}
           />
-          <div className="flex items-center">
-            <Button
-              variant="ghost"
-              size="icon"
-              aria-label={t('report.prev')}
-              onClick={() => setAnchor((a) => shiftPeriod(span, a, -1))}
-            >
-              <ChevronLeft />
-            </Button>
-            <span className="min-w-32 text-center text-[0.9375rem] font-medium" aria-live="polite">
-              {period}
-            </span>
-            <Button
-              variant="ghost"
-              size="icon"
-              aria-label={t('report.next')}
-              onClick={() => setAnchor((a) => shiftPeriod(span, a, 1))}
-            >
-              <ChevronRight />
-            </Button>
-          </div>
-          {!report.current && (
-            <Button variant="secondary" size="sm" onClick={() => setAnchor(view.today)}>
-              {t(span === 'month' ? 'report.thisMonth' : 'report.thisYear')}
-            </Button>
-          )}
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label={t('report.next')}
+            onClick={() => navigate(1)}
+          >
+            <ChevronRight />
+          </Button>
         </div>
       </header>
 
@@ -371,4 +439,22 @@ function LegendKey({ className, children }: { className: string; children: React
       {children}
     </li>
   );
+}
+
+type PeriodKind = Span | 'range';
+
+function kindForPreset(preset: PeriodPreset): PeriodKind {
+  if (preset === 'thisMonth' || preset === 'lastMonth') return 'month';
+  if (preset === 'thisYear') return 'year';
+  return 'range';
+}
+
+function kindForRange(range: DateRange): PeriodKind {
+  if (range.from === monthStart(range.from) && range.to === monthEnd(range.from)) return 'month';
+  if (
+    range.from === `${range.from.slice(0, 4)}-01-01` &&
+    range.to === `${range.from.slice(0, 4)}-12-31`
+  )
+    return 'year';
+  return 'range';
 }

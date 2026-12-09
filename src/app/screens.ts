@@ -11,6 +11,10 @@ const loaders = {
   budget: () => import('@/features/budget/BudgetScreen').then((m) => ({ default: m.BudgetScreen })),
   reports: () =>
     import('@/features/reports/ReportsScreen').then((m) => ({ default: m.ReportsScreen })),
+  salary: () => import('@/features/salary/SalaryScreen').then((m) => ({ default: m.SalaryScreen })),
+  work: () => import('@/features/work/WorkScreen').then((m) => ({ default: m.WorkScreen })),
+  journal: () =>
+    import('@/features/journal/JournalScreen').then((m) => ({ default: m.JournalScreen })),
   settings: () =>
     import('@/features/settings/SettingsScreen').then((m) => ({ default: m.SettingsScreen })),
 };
@@ -20,6 +24,9 @@ export const AccountsScreen = lazy(loaders.accounts);
 export const ReportsScreen = lazy(loaders.reports);
 export const BudgetScreen = lazy(loaders.budget);
 export const SettingsScreen = lazy(loaders.settings);
+export const SalaryScreen = lazy(loaders.salary);
+export const WorkScreen = lazy(loaders.work);
+export const JournalScreen = lazy(loaders.journal);
 
 /** Fetch the other screens once the browser is idle, so moving between them never waits. */
 export function preloadScreens() {

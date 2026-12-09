@@ -13,6 +13,7 @@ import { Button } from '@/ui/Button';
 import { controlClass, Select } from '@/ui/Field';
 import { cn } from '@/ui/cn';
 import { formatDay, monthTitle, shortDate, useCategoryLabel, useIntlLocale } from '@/ui/format';
+import { PeriodPicker } from '@/ui/PeriodPicker';
 import { Segmented } from '@/ui/Segmented';
 import { usePhone } from '@/ui/useMediaQuery';
 import { ScreenTitle } from '../shell/ScreenTitle';
@@ -214,8 +215,14 @@ export function TransactionsScreen() {
             >
               <ChevronLeft />
             </Button>
-            <h2 className="min-w-28 text-center text-[0.9375rem] font-medium">
-              {monthTitle(month, locale)}
+            <h2 aria-live="polite" className="min-w-28 text-center">
+              <PeriodPicker
+                mode="month"
+                value={{ from: month, to: monthEnd(month) }}
+                today={view.today}
+                className="justify-center px-2 text-[0.9375rem] font-medium"
+                onSelect={({ from }) => changeMonth(monthStart(from))}
+              />
             </h2>
             <Button
               variant="ghost"

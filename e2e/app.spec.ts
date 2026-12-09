@@ -2,7 +2,18 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
 /** The main screens, in the order of the navigation. */
-const SCREENS = ['/', '/transactions', '/budget', '/reports', '/accounts', '/settings'];
+const SCREENS = [
+  '/',
+  '/transactions',
+  '/budget',
+  '/reports',
+  '/wallet',
+  '/debts',
+  '/salary',
+  '/work',
+  '/journal',
+  '/settings',
+];
 const TOURS = ['today', 'transactions', 'budget', 'reports', 'accounts', 'settings'];
 
 /** Opens the demo ledger in English with every tour already seen. */
@@ -245,15 +256,16 @@ test.describe('on a desktop', () => {
   });
 
   test('dropping one account on another opens a transfer between them', async ({ page }) => {
+    // Cards and loans live under Debts now; the wallet carries money between its own accounts.
     await openDemo(page);
-    await visit(page, '/accounts');
+    await visit(page, '/wallet');
     await drag(
       page,
       page.getByRole('button', { name: /^Bank|^Checking/ }).first(),
-      page.getByRole('button', { name: /^Credit card/ }).first(),
+      page.getByRole('button', { name: /^Cash|^Wallet/ }).first(),
     );
     const dialog = page.getByRole('dialog', { name: 'New entry' });
-    await expect(dialog.getByLabel('To', { exact: true })).toHaveValue('acc-card');
+    await expect(dialog.getByLabel('To', { exact: true })).toHaveValue('acc-cash');
     await expect(dialog.getByLabel('From', { exact: true })).toHaveValue('acc-bank');
   });
 

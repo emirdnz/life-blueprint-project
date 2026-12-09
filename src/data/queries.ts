@@ -21,7 +21,9 @@ import type { LedgerData, LedgerId } from './repository';
 export const ledgerKey = (id: LedgerId) => ['ledger', id] as const;
 
 /** A change to the envelopes or goals in the ledger's meta record. */
-export type MetaChange = Partial<Pick<LedgerMeta, 'budgets' | 'goals'>>;
+export type MetaChange = Partial<
+  Pick<LedgerMeta, 'budgets' | 'goals' | 'salary' | 'workDays' | 'notes'>
+>;
 
 export function useLedgerQuery() {
   const id = useLedgerId();
@@ -57,6 +59,9 @@ export function useLedger() {
       transactions,
       budgets: meta?.budgets ?? [],
       goals: meta?.goals ?? [],
+      salary: meta?.salary,
+      workDays: meta?.workDays ?? [],
+      notes: meta?.notes ?? [],
       balances: accountBalances(accounts, transactions, today),
       accountById: new Map(accounts.map((a) => [a.id, a])),
       categoryById: new Map(categories.map((c) => [c.id, c])),
@@ -189,13 +194,18 @@ export function useLedgerActions() {
         await repo.updateMeta((latest) => {
           const meta: LedgerMeta = { currency: 'TRY', createdAt: now(), ...latest };
           if (typeof change === 'function') return { ...meta, ...change(meta) };
-          const { budgets, goals } = change;
+          const { budgets, goals, salary, workDays, notes } = change;
           return {
             ...meta,
             ...(budgets && {
               budgets: carryOver(shown?.budgets, budgets, meta.budgets, (b) => b.categoryId),
             }),
             ...(goals && { goals: carryOver(shown?.goals, goals, meta.goals, (g) => g.id) }),
+            ...(salary && { salary }),
+            ...(workDays && {
+              workDays: carryOver(shown?.workDays, workDays, meta.workDays, (d) => d.date),
+            }),
+            ...(notes && { notes: carryOver(shown?.notes, notes, meta.notes, (n) => n.id) }),
           };
         });
         await refresh();

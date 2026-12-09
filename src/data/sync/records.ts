@@ -1,4 +1,4 @@
-import type { Budget, Goal, LedgerMeta } from '@/domain/types';
+import type { Budget, Goal, LedgerMeta, Note, SalaryProfile, WorkDay } from '@/domain/types';
 import type { LedgerDb } from '../local/db';
 import type { RecordKind, SyncRecord } from './protocol';
 
@@ -8,7 +8,7 @@ import type { RecordKind, SyncRecord } from './protocol';
  */
 export function metaRecords(meta: LedgerMeta | undefined): SyncRecord[] {
   if (!meta) return [];
-  const { budgets = [], goals = [], currency, createdAt } = meta;
+  const { budgets = [], goals = [], workDays = [], notes = [], salary, currency, createdAt } = meta;
   return [
     { kind: 'ledger', id: 'ledger', data: { currency, createdAt } },
     ...budgets.map((b, order): SyncRecord => ({
@@ -17,6 +17,9 @@ export function metaRecords(meta: LedgerMeta | undefined): SyncRecord[] {
       data: { ...b, order },
     })),
     ...goals.map((g): SyncRecord => ({ kind: 'goal', id: g.id, data: g })),
+    ...(salary ? [{ kind: 'salary', id: 'salary', data: salary } satisfies SyncRecord] : []),
+    ...workDays.map((d): SyncRecord => ({ kind: 'workday', id: d.date, data: d })),
+    ...notes.map((n): SyncRecord => ({ kind: 'note', id: n.id, data: n })),
   ];
 }
 
@@ -47,6 +50,9 @@ function applyToMeta(
   let core: LedgerMeta | undefined = meta;
   let budgets = [...(meta?.budgets ?? [])];
   let goals = [...(meta?.goals ?? [])];
+  let salary = meta?.salary;
+  let workDays = [...(meta?.workDays ?? [])];
+  let notes = [...(meta?.notes ?? [])];
   const placeOf = (r: SyncRecord) => (r.data as PlacedBudget | null)?.order ?? 0;
   for (const { kind, id, data } of [...records].sort((a, b) => placeOf(a) - placeOf(b))) {
     if (kind === 'ledger') {
@@ -62,10 +68,20 @@ function applyToMeta(
     } else if (kind === 'goal') {
       goals = goals.filter((g) => g.id !== id);
       if (data) goals.push(data as Goal);
+    } else if (kind === 'salary') {
+      salary = (data as SalaryProfile | null) ?? undefined;
+    } else if (kind === 'workday') {
+      workDays = workDays.filter((d) => d.date !== id);
+      if (data) workDays.push(data as WorkDay);
+    } else if (kind === 'note') {
+      notes = notes.filter((n) => n.id !== id);
+      if (data) notes.push(data as Note);
     }
   }
   goals.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
-  return core && { ...core, budgets, goals };
+  workDays.sort((a, b) => a.date.localeCompare(b.date));
+  notes.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  return core && { ...core, budgets, goals, salary, workDays, notes };
 }
 
 const TABLES = {

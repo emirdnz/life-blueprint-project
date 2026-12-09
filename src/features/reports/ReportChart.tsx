@@ -74,7 +74,7 @@ export function ReportChart({
     year
       ? new Intl.DateTimeFormat(locale, { month: 'short' }).format(fromIso(b.start))
       : i === 0 || (i + 1) % 7 === 1
-        ? String(i + 1)
+        ? String(fromIso(b.start).getDate())
         : '';
 
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {

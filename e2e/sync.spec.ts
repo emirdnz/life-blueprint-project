@@ -198,7 +198,7 @@ test('one account, two devices, the same ledger', async ({ browser }) => {
   await inside(phone);
 
   // Signing out leaves nothing of the last person on the sign-in screen.
-  await laptop.getByRole('button', { name: 'Sign out' }).click();
+  await laptop.getByRole('main').getByRole('button', { name: 'Sign out' }).click();
   await expect(laptop.getByLabel('Username')).toBeVisible();
   await expect(laptop.getByText('Password changed')).toHaveCount(0);
   await laptop.reload();

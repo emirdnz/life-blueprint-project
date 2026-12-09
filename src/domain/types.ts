@@ -89,11 +89,58 @@ export interface Goal {
   createdAt: string;
 }
 
+/** How the pay is counted: a fixed month (Türkiye), by the day, or by the hour. */
+export type PayBasis = 'monthly' | 'daily' | 'hourly';
+
+/** What the person earns and when; Maaşım works out the month from it and the work log. */
+export interface SalaryProfile {
+  basis: PayBasis;
+  /** Pay for one month, one day or one hour, depending on the basis. */
+  rate: Minor;
+  /** Day of the month the pay comes (1–31). */
+  payday: number;
+  /** Normal hours in a working day; turns a monthly or daily rate into an hourly one. */
+  dailyHours: number;
+  /** Overtime pays this many times the hourly rate (Türkiye: 1.5). */
+  overtimeRate: number;
+  updatedAt: string;
+}
+
+/** What a day was: worked, paid leave, sick leave, unpaid leave or a public holiday. */
+export type DayKind = 'work' | 'leave' | 'sick' | 'unpaid' | 'holiday';
+
+/** One day in the work log; the date is its id. */
+export interface WorkDay {
+  date: IsoDate;
+  kind: DayKind;
+  /** Normal hours worked that day. */
+  hours: number;
+  /** Overtime hours on top of the normal ones. */
+  overtime: number;
+  note?: string;
+  updatedAt: string;
+}
+
+/** A line in the journal: what happened on a day, or a plan for life and career. */
+export interface Note {
+  id: Id;
+  kind: 'diary' | 'plan';
+  date: IsoDate;
+  text: string;
+  /** Plans only: reached. */
+  done?: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface LedgerMeta {
   currency: string;
   createdAt: string;
   budgets?: Budget[];
   goals?: Goal[];
+  salary?: SalaryProfile;
+  workDays?: WorkDay[];
+  notes?: Note[];
   /** Demo only: the day its data was generated, so it can be refreshed the next day. */
   seededOn?: IsoDate;
 }

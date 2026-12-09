@@ -72,7 +72,11 @@ function transferDraft(from: Account, to: Account, view: LedgerView): Partial<Dr
   };
 }
 
-export function AccountsScreen() {
+/** Debts live on their own screen: cards, loans and people. Everything else is the wallet. */
+const DEBT_KINDS: ReadonlySet<Account['kind']> = new Set(['card', 'loan', 'person']);
+export type AccountGroup = 'wallet' | 'debts';
+
+export function AccountsScreen({ group }: { group?: AccountGroup } = {}) {
   const { t } = useTranslation();
   const { view } = useLedger();
   const actions = useLedgerActions();
@@ -85,7 +89,17 @@ export function AccountsScreen() {
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   );
   if (!view) return null;
-  const total = sumBalances(view.accounts, view.balances);
+  const shown = group
+    ? view.accounts.filter((a) => (group === 'debts') === DEBT_KINDS.has(a.kind))
+    : view.accounts;
+  const total = sumBalances(shown, view.balances);
+  // On the debts screen the headline is what you owe, written without a minus sign.
+  const owe = -shown
+    .filter((a) => !a.archived)
+    .reduce((sum, a) => sum + Math.min(0, view.balances.get(a.id) ?? 0), 0);
+  const owedToYou = shown
+    .filter((a) => !a.archived && a.kind === 'person')
+    .reduce((sum, a) => sum + Math.max(0, view.balances.get(a.id) ?? 0), 0);
 
   const onDragEnd = ({ active, over }: DragEndEvent) => {
     setHeld(null);
@@ -105,7 +119,9 @@ export function AccountsScreen() {
   return (
     <div className="flex flex-col gap-4 lg:h-[calc(100dvh-3.5rem)]">
       <header className="flex flex-wrap items-center justify-between gap-4">
-        <ScreenTitle screen="accounts">{t('accounts.title')}</ScreenTitle>
+        <ScreenTitle screen="accounts">
+          {group ? t(group === 'debts' ? 'nav.debts' : 'nav.wallet') : t('accounts.title')}
+        </ScreenTitle>
         <Button data-tour="add" variant="primary" onClick={() => setEditing('new')}>
           <Plus />
           {t('accounts.add')}
@@ -113,14 +129,27 @@ export function AccountsScreen() {
       </header>
       <p data-tour="total" className="flex w-fit flex-wrap items-baseline gap-x-3">
         <Amount
-          value={total}
-          tone={total < 0 ? 'loss' : 'plain'}
+          value={group === 'debts' ? owe : total}
+          tone={group === 'debts' ? (owe > 0 ? 'loss' : 'plain') : total < 0 ? 'loss' : 'plain'}
           className="font-display text-4xl font-medium"
         />
-        <span className="text-sm text-ink-3">{t('accounts.total')}</span>
+        <span className="text-sm text-ink-3">
+          {t(
+            group === 'debts'
+              ? 'accounts.debtTotal'
+              : group === 'wallet'
+                ? 'accounts.walletTotal'
+                : 'accounts.total',
+          )}
+        </span>
+        {group === 'debts' && owedToYou > 0 && (
+          <span className="text-sm text-ink-3">
+            {t('accounts.owesYou')}: <Amount value={owedToYou} tone="gain" />
+          </span>
+        )}
       </p>
 
-      {view.accounts.length ? (
+      {shown.length ? (
         <div className="flex flex-col lg:min-h-0 lg:flex-1">
           <DndContext
             sensors={sensors}
@@ -132,13 +161,13 @@ export function AccountsScreen() {
             onDragEnd={onDragEnd}
             onDragCancel={() => setHeld(null)}
           >
-            <SortableContext items={view.accounts.map((a) => a.id)} strategy={rectSortingStrategy}>
+            <SortableContext items={shown.map((a) => a.id)} strategy={rectSortingStrategy}>
               {/* Two columns on wide screens so every account is in view; a long list scrolls inside. */}
               <ul
                 data-tour="list"
                 className="-m-1 grid grid-cols-1 content-start gap-2 p-1 lg:min-h-0 lg:overflow-y-auto xl:grid-cols-2"
               >
-                {view.accounts.map((account) => (
+                {shown.map((account) => (
                   <SortableAccount
                     key={account.id}
                     account={account}
@@ -175,6 +204,7 @@ export function AccountsScreen() {
         open={editing !== null}
         onClose={() => setEditing(null)}
         nextOrder={view.accounts.length}
+        defaultKind={group === 'debts' ? 'card' : undefined}
       />
     </div>
   );

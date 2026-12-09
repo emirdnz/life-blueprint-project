@@ -1,22 +1,24 @@
 import {
   ArrowLeftRight,
+  Banknote,
+  BookOpen,
   ChartColumnBig,
   ChartPie,
+  Clock,
   Command as CommandIcon,
+  CreditCard,
   Eye,
   EyeOff,
   House,
-  Landmark,
-  Monitor,
-  Moon,
+  LogOut,
   Plus,
   Settings,
-  Sun,
+  Wallet,
 } from 'lucide-react';
 import { Suspense, useEffect, useState, type ButtonHTMLAttributes, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { NavLink, Outlet, useLocation } from 'react-router';
-import { nextTheme, setPreferences, usePreferences } from '@/app/preferences';
+import { setPreferences, usePreferences } from '@/app/preferences';
 import { useSession } from '@/data/session';
 import { cn } from '@/ui/cn';
 import { usePhone } from '@/ui/useMediaQuery';
@@ -25,22 +27,27 @@ import { CommandPalette } from './CommandPalette';
 import { SyncBadge } from './SyncStatus';
 import { preloadScreens } from '@/app/screens';
 
+/** The four places of the phone tab bar; every other screen is in the command palette. */
+const PHONE_TABS: ReadonlySet<string> = new Set(['/', '/transactions', '/budget', '/reports']);
+
 const NAV = [
   { to: '/', icon: House, label: 'nav.today' },
   { to: '/transactions', icon: ArrowLeftRight, label: 'nav.transactions' },
+  { to: '/wallet', icon: Wallet, label: 'nav.wallet' },
+  { to: '/debts', icon: CreditCard, label: 'nav.debts' },
+  { to: '/salary', icon: Banknote, label: 'nav.salary' },
+  { to: '/work', icon: Clock, label: 'nav.work' },
   { to: '/budget', icon: ChartPie, label: 'nav.budget' },
   { to: '/reports', icon: ChartColumnBig, label: 'nav.reports' },
-  { to: '/accounts', icon: Landmark, label: 'nav.accounts' },
+  { to: '/journal', icon: BookOpen, label: 'nav.journal' },
   { to: '/settings', icon: Settings, label: 'nav.settings' },
 ] as const;
-
-const THEME_ICON = { system: Monitor, light: Sun, dark: Moon } as const;
 
 export function AppShell() {
   const { t } = useTranslation();
   const phone = usePhone();
   const prefs = usePreferences();
-  const { ledgerId } = useSession();
+  const { ledgerId, signOut } = useSession();
   const { openQuick } = useEditor();
   const [palette, setPalette] = useState(false);
   const { pathname } = useLocation();
@@ -72,9 +79,8 @@ export function AppShell() {
   }, [openQuick]);
 
   const HideIcon = prefs.hideAmounts ? EyeOff : Eye;
-  const ThemeIcon = THEME_ICON[prefs.theme];
-  /** The phone tab bar keeps four places around the add button; accounts and settings sit in the top bar. */
-  const TABS = NAV.filter((item) => item.to !== '/settings' && item.to !== '/accounts');
+  /** The phone tab bar keeps four places around the add button; wallet, debts and settings sit in the top bar. */
+  const TABS = NAV.filter((item) => PHONE_TABS.has(item.to));
   const hideLabel = prefs.hideAmounts ? t('common.show') : t('common.hide');
   const demoBadge = ledgerId === 'demo' && (
     <span className="rounded-full bg-pen-soft px-2 py-0.5 text-xs font-medium text-pen">Demo</span>
@@ -118,23 +124,21 @@ export function AppShell() {
               </NavLink>
             ))}
           </nav>
-          <div className="mt-auto flex flex-col gap-1 max-lg:items-center">
-            <RailButton
+          {/* Two quiet icons instead of a row of labelled buttons; the theme lives in Settings. */}
+          <div className="mt-auto flex items-center gap-1 px-1 max-lg:flex-col">
+            <IconButton
               data-tour="hide"
               label={hideLabel}
               onClick={() => setPreferences({ hideAmounts: !prefs.hideAmounts })}
             >
               <HideIcon />
-            </RailButton>
-            <RailButton
-              label={`${t('common.theme')}: ${t(`settings.themes.${prefs.theme}`)}`}
-              onClick={() => setPreferences({ theme: nextTheme(prefs.theme) })}
-            >
-              <ThemeIcon />
-            </RailButton>
-            <RailButton label={t('palette.actions')} hint="Ctrl K" onClick={() => setPalette(true)}>
+            </IconButton>
+            <IconButton label={`${t('palette.actions')} (Ctrl K)`} onClick={() => setPalette(true)}>
               <CommandIcon />
-            </RailButton>
+            </IconButton>
+            <IconButton label={t('settings.signOut')} onClick={signOut} className="lg:ml-auto">
+              <LogOut />
+            </IconButton>
           </div>
         </aside>
       )}
@@ -166,18 +170,26 @@ export function AppShell() {
             >
               <CommandIcon className="size-5" />
             </button>
-            <NavLink
-              to="/accounts"
-              aria-label={t('nav.accounts')}
-              className={({ isActive }) =>
-                cn(
-                  'grid size-10 place-items-center rounded-xl',
-                  isActive ? 'text-pen' : 'text-ink-2',
-                )
-              }
-            >
-              <Landmark className="size-5" />
-            </NavLink>
+            {(
+              [
+                { to: '/wallet', icon: Wallet, label: 'nav.wallet' },
+                { to: '/debts', icon: CreditCard, label: 'nav.debts' },
+              ] as const
+            ).map(({ to, icon: Icon, label }) => (
+              <NavLink
+                key={to}
+                to={to}
+                aria-label={t(label)}
+                className={({ isActive }) =>
+                  cn(
+                    'grid size-10 place-items-center rounded-xl',
+                    isActive ? 'text-pen' : 'text-ink-2',
+                  )
+                }
+              >
+                <Icon className="size-5" />
+              </NavLink>
+            ))}
             <NavLink
               to="/settings"
               aria-label={t('nav.settings')}
@@ -247,14 +259,13 @@ function TabLink({ to, icon: Icon, label }: (typeof NAV)[number]) {
   );
 }
 
-function RailButton({
+function IconButton({
   label,
-  hint,
   children,
+  className,
   ...props
 }: {
   label: string;
-  hint?: string;
   children: ReactNode;
 } & ButtonHTMLAttributes<HTMLButtonElement>) {
   return (
@@ -262,16 +273,13 @@ function RailButton({
       type="button"
       title={label}
       aria-label={label}
-      className="flex h-10 items-center gap-3 rounded-xl px-3 text-sm text-ink-2 transition-colors hover:bg-sunken hover:text-ink max-lg:w-11 max-lg:justify-center max-lg:px-0 [&_svg]:size-[1.15rem] [&_svg]:shrink-0"
+      className={cn(
+        'grid size-10 place-items-center rounded-xl text-ink-3 transition-colors hover:bg-sunken hover:text-ink [&_svg]:size-[1.15rem]',
+        className,
+      )}
       {...props}
     >
       {children}
-      <span className="flex-1 truncate text-left max-lg:hidden">{label}</span>
-      {hint && (
-        <kbd className="rounded-md border border-rule px-1.5 font-sans text-xs text-ink-3 max-lg:hidden">
-          {hint}
-        </kbd>
-      )}
     </button>
   );
 }

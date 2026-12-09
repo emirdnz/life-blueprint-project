@@ -52,6 +52,19 @@ tutarı hesaplar, istersen aktarımları da planlar.
 Aylık ve yıllık rapor, geçen ayın aynı günleriyle karşılaştırmalı. Kredide kalan taksitler sayılır;
 arkadaşının sana borcu kendi parandan ayrı durur.
 
+### Para, borç ve maaş, kendi dilinde
+
+Menü çalışan birinin sorularına göre: **Cüzdanım** nakit, banka ve birikimi tutar; **Borçlarım** kartları,
+kredileri ve kişileri — borç eksi işaretsiz yazılır, kredinin taksitleri sonradan düzeltilebilir (tutar,
+kalan sayı, tarih, ödeme hesabı). **Maaşım** ayın hak edilenini hesaplar (aylık, günlük ya da saatlik
+maaş, mesai, ücretsiz izin) ve alınan maaş ve avanslarla yan yana koyar; **Mesai ve İzin** saatler,
+mesai ve izinler için bir ay takvimi. **Günlüğüm** günlük notları ve hayat, kariyer planlarını tutar.
+
+### İstediğin zaman aralığı
+
+Rapor bu ay, geçen ay, son 30, 60, 90 gün, bu yıl, son 1, 2, 3 yıl ya da seçtiğin herhangi bir aralıkla
+açılır; istediğin ay ya da yıl, burada ve Hareketlerim'de tek tık uzakta.
+
 ### Her cihazda, internet olsa da olmasa da
 
 ![Üç telefon ekranı: Bugün, Bütçe ve koyu temada Hareketler.](docs/screenshots/phones.png)

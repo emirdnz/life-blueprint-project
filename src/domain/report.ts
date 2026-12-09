@@ -1,5 +1,6 @@
 import { isDebtPayment } from './balances';
 import { addDaysIso, addMonthsIso, daysBetween, monthEnd, monthStart } from './dates';
+import { previousRange, type DateRange } from './period';
 import type { Account, Id, IsoDate, Minor, Transaction } from './types';
 
 export type Span = 'month' | 'year';
@@ -37,7 +38,7 @@ export interface Report {
   /** The period reaches today: totals so far, comparisons against the same stretch before. */
   current: boolean;
   flow: Flow;
-  /** The same stretch of the previous period, when the ledger reaches back that far. */
+  /** The preceding comparison interval, when the ledger reaches back that far. */
   previous?: Flow;
   out: Minor;
   kept: Minor;
@@ -89,7 +90,7 @@ function classify(accounts: readonly Account[]) {
 }
 
 /**
- * "How did this month / this year go?" — what came in, what went out and where, what was kept,
+ * "How did this period go?" — what came in, what went out and where, what was kept,
  * against the same stretch of the period before. Only what happened counts; plans are listed apart.
  */
 export function buildReport(
@@ -98,15 +99,21 @@ export function buildReport(
   span: Span,
   anchor: IsoDate,
   today: IsoDate,
+  range?: DateRange,
 ): Report {
-  const { from, to } = periodBounds(span, anchor);
+  const { from, to } = range ?? periodBounds(span, anchor);
+  const dailyBuckets = range ? daysBetween(from, to) + 1 <= 62 : span === 'month';
+  const chartSpan: Span = range ? (dailyBuckets ? 'month' : 'year') : span;
   const current = from <= today && today <= to;
   const until = current ? today : to;
   const add = classify(accounts);
   const loans = new Set(accounts.filter((a) => a.kind === 'loan').map((a) => a.id));
 
-  const prevFrom = shiftPeriod(span, from, -1);
-  const prevUntil = current ? addDaysIso(prevFrom, daysBetween(from, until)) : addDaysIso(from, -1);
+  const priorRange = range ? previousRange(from, to) : undefined;
+  const prevFrom = priorRange?.from ?? shiftPeriod(span, from, -1);
+  const prevUntil =
+    priorRange?.to ??
+    (current ? addDaysIso(prevFrom, daysBetween(from, until)) : addDaysIso(from, -1));
   const earliest = transactions.reduce<IsoDate | undefined>(
     (m, tx) => (m === undefined || tx.date < m ? tx.date : m),
     undefined,
@@ -126,8 +133,16 @@ export function buildReport(
   };
 
   const bucketStarts: IsoDate[] = [];
-  if (span === 'month') for (let d = from; d <= to; d = addDaysIso(d, 1)) bucketStarts.push(d);
-  else for (let m = 0; m < 12; m += 1) bucketStarts.push(addMonthsIso(from, m));
+  if (dailyBuckets) {
+    for (let d = from; d <= to; d = addDaysIso(d, 1)) bucketStarts.push(d);
+  } else if (range) {
+    const firstMonth = monthStart(from);
+    const lastMonth = monthStart(to);
+    for (let month = firstMonth; month <= lastMonth; month = addMonthsIso(month, 1))
+      bucketStarts.push(month);
+  } else {
+    for (let month = 0; month < 12; month += 1) bucketStarts.push(addMonthsIso(from, month));
+  }
   const buckets: Bucket[] = bucketStarts.map((start) => ({
     start,
     income: 0,
@@ -135,8 +150,9 @@ export function buildReport(
     plannedIn: 0,
     plannedOut: 0,
   }));
+  const monthBucket = new Map(buckets.map((bucket, index) => [bucket.start.slice(0, 7), index]));
   const bucketOf = (date: IsoDate) =>
-    buckets[span === 'month' ? daysBetween(from, date) : Number(date.slice(5, 7)) - 1];
+    buckets[dailyBuckets ? daysBetween(from, date) : monthBucket.get(date.slice(0, 7)) ?? -1];
 
   let plannedIn = 0;
   let plannedOut = 0;
@@ -183,7 +199,7 @@ export function buildReport(
     undefined,
   );
   return {
-    span,
+    span: chartSpan,
     from,
     to,
     current,

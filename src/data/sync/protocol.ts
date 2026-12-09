@@ -9,6 +9,9 @@ export const RECORD_KINDS = [
   'transaction',
   'budget',
   'goal',
+  'salary',
+  'workday',
+  'note',
 ] as const;
 export type RecordKind = (typeof RECORD_KINDS)[number];
 
