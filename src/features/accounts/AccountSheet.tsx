@@ -74,7 +74,6 @@ export function AccountSheet({
     Boolean(payFrom) &&
     Boolean(nextDue);
   const planDebt = plan ? instalmentValue * leftCount : 0;
-  const openingValue = opening.trim() ? parseAmount(opening) : plan && !account ? -planDebt : 0;
   // On an existing loan the plan is rebuilt only when something in it changed.
   const planChanged =
     plan &&
@@ -83,6 +82,21 @@ export function AccountSheet({
       planned.length !== leftCount ||
       firstPlanned.date !== nextDue ||
       firstPlanned.accountId !== payFrom);
+  // Money already moved on the account since it opened (paid instalments and the like).
+  const moved = account
+    ? (view?.balances.get(account.id) ?? account.openingBalance) - account.openingBalance
+    : 0;
+  // Until the person types an opening balance, a new or changed plan sets it: what is left to pay
+  // is the plan's total. Without this, turning an account into a loan kept its old "0".
+  const [openingTyped, setOpeningTyped] = useState(false);
+  const autoOpening = plan && !openingTyped && (!account || planChanged);
+  const openingValue = autoOpening
+    ? -planDebt - moved
+    : opening.trim()
+      ? parseAmount(opening)
+      : plan && !account
+        ? -planDebt
+        : 0;
 
   const save = async () => {
     setTouched(true);
@@ -240,7 +254,7 @@ export function AccountSheet({
             {plan && (
               <p className="amount text-sm text-ink-2">
                 {t('accounts.planPreview', {
-                  debt: money(opening.trim() && openingValue !== null ? -openingValue : planDebt),
+                  debt: money(openingValue !== null ? -(openingValue + moved) : planDebt),
                   n: leftCount,
                   last: monthTitle(shiftMonths(nextDue, leftCount - 1), locale),
                 })}
@@ -264,9 +278,14 @@ export function AccountSheet({
               id={id}
               inputMode="decimal"
               className="amount"
-              value={opening}
+              value={
+                autoOpening && account ? amountToInput(-planDebt - moved, i18n.language) : opening
+              }
               placeholder="0"
-              onChange={(e) => setOpening(e.target.value)}
+              onChange={(e) => {
+                setOpeningTyped(true);
+                setOpening(e.target.value);
+              }}
             />
           )}
         </Field>

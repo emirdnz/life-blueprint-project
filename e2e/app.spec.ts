@@ -122,6 +122,26 @@ test('private mode blurs every amount on every screen', async ({ page }) => {
   }
 });
 
+test('an account turned into a loan owes what its plan adds up to', async ({ page }) => {
+  // Bug of 9 Dec: the edit form kept the old opening balance ("0"), so the debt was saved as 0.
+  await openDemo(page);
+  await visit(page, '/wallet');
+  const row = page.getByRole('button', { name: /^Cash|^Wallet/ }).first();
+  const name = ((await row.locator('span.truncate.font-medium').textContent()) ?? '').trim();
+  await row.click();
+  const sheet = page.getByRole('dialog', { name: 'Edit account' });
+  await sheet.getByRole('radio', { name: 'Loan / debt' }).click();
+  await sheet.getByLabel('Monthly payment').fill('850');
+  await sheet.getByLabel('Payments left').fill('6');
+  await expect(sheet.getByText(/^Debt left .*5,100/)).toBeVisible();
+  await sheet.getByRole('button', { name: 'Save' }).click();
+  await expect(sheet).toHaveCount(0);
+  await visit(page, '/debts');
+  await expect(
+    page.getByRole('button', { name: new RegExp(`^${name}`) }).first().getByText(/5,100/),
+  ).toBeVisible();
+});
+
 test.describe('on a desktop', () => {
   test.skip(
     ({ isMobile }) => isMobile,
