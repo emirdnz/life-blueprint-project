@@ -8,6 +8,7 @@ import { monthStart } from '@/domain/dates';
 import { amountToInput, parseAmount } from '@/domain/money';
 import type { Budget, Id, IsoDate } from '@/domain/types';
 import { Amount } from '@/ui/Amount';
+import { AmountInput } from '@/ui/AmountInput';
 import { Button } from '@/ui/Button';
 import { Field, Input, Select } from '@/ui/Field';
 import {
@@ -217,14 +218,12 @@ function EnvelopeForm({
         error={touched && invalid ? t('tx.amountInvalid') : undefined}
       >
         {(id) => (
-          <Input
+          <AmountInput
             id={id}
-            inputMode="decimal"
             autoFocus={!editing}
-            className="amount h-14 font-display text-3xl"
+            className="h-14 font-display text-3xl"
             value={amountText}
-            placeholder="0"
-            onChange={(e) => setAmountText(e.target.value)}
+            onChange={setAmountText}
           />
         )}
       </Field>
@@ -372,14 +371,12 @@ function MoveForm({
         error={touched && invalid ? t('tx.amountInvalid') : undefined}
       >
         {(id) => (
-          <Input
+          <AmountInput
             id={id}
-            inputMode="decimal"
             autoFocus
-            className="amount h-14 font-display text-3xl"
+            className="h-14 font-display text-3xl"
             value={amountText}
-            placeholder="0"
-            onChange={(e) => setAmountText(e.target.value)}
+            onChange={setAmountText}
           />
         )}
       </Field>

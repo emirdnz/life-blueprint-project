@@ -2,26 +2,34 @@ import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { useLedger, useLedgerActions, type LedgerView } from '@/data/queries';
+import { isAdvance } from '@/domain/advances';
 import { monthEnd, monthStart, todayIso } from '@/domain/dates';
 import { amountToInput, parseAmount } from '@/domain/money';
 import { earnings, nextPayday, workTotals } from '@/domain/salary';
 import type { IsoDate, PayBasis, SalaryProfile } from '@/domain/types';
 import { Amount } from '@/ui/Amount';
+import { AmountInput } from '@/ui/AmountInput';
 import { Button } from '@/ui/Button';
 import { Field, Input } from '@/ui/Field';
-import { longDate, shortDate, useIntlLocale } from '@/ui/format';
+import { longDate, shortDate, useIntlLocale, useTransactionTitle } from '@/ui/format';
 import { Segmented } from '@/ui/Segmented';
 import { MonthNav } from '@/ui/MonthNav';
+import { ScreenTitle } from '../shell/ScreenTitle';
 
-const ADVANCE = /avans|advance|maaş|maas|salary/i;
+const PAY = /maaş|maas|salary/i;
 
-/** Pay that came in this month: income in the salary category, or one written as an advance. */
+/** Pay that came in this month: salary, advances and overtime, by category or as written. */
 function received(view: LedgerView, from: IsoDate, to: IsoDate) {
   return view.transactions.filter((tx) => {
     if (tx.kind !== 'income' || tx.status !== 'done' || tx.date < from || tx.date > to)
       return false;
-    const key = tx.categoryId ? view.categoryById.get(tx.categoryId)?.key : undefined;
-    return key === 'salary' || ADVANCE.test(tx.note);
+    const category = view.categoryById.get(tx.categoryId ?? '');
+    return (
+      category?.key === 'salary' ||
+      category?.key === 'overtime' ||
+      isAdvance(tx, category) ||
+      PAY.test(tx.note)
+    );
   });
 }
 
@@ -29,6 +37,7 @@ export function SalaryScreen() {
   const { t } = useTranslation();
   const locale = useIntlLocale();
   const { view } = useLedger();
+  const title = useTransactionTitle();
   const [month, setMonth] = useState(() => monthStart(view?.today ?? todayIso()));
   const [editing, setEditing] = useState(false);
   const summary = useMemo(() => {
@@ -49,9 +58,7 @@ export function SalaryScreen() {
     <div className="flex flex-col gap-5">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="font-display text-[1.9rem] leading-tight font-medium">
-            {t('salary.title')}
-          </h1>
+          <ScreenTitle screen="salary">{t('salary.title')}</ScreenTitle>
           <p className="mt-1 text-sm text-ink-3">{t('salary.lead')}</p>
         </div>
         {profile && <MonthNav month={month} onChange={setMonth} />}
@@ -108,7 +115,8 @@ export function SalaryScreen() {
                     {summary.paid.map((tx) => (
                       <li key={tx.id} className="flex items-center justify-between gap-3">
                         <span className="truncate">
-                          <span className="text-ink-3">{shortDate(tx.date, locale)}</span> {tx.note}
+                          <span className="text-ink-3">{shortDate(tx.date, locale)}</span>{' '}
+                          {title(tx)}
                         </span>
                         <Amount value={tx.amount} tone="gain" />
                       </li>
@@ -213,16 +221,7 @@ function SalaryForm({ profile, onDone }: { profile?: SalaryProfile; onDone: () =
         label={t(`salary.rate.${basis}`)}
         error={touched && (rate === null || rate <= 0) ? t('tx.amountInvalid') : undefined}
       >
-        {(id) => (
-          <Input
-            id={id}
-            inputMode="decimal"
-            className="amount"
-            value={rateText}
-            placeholder="0"
-            onChange={(e) => setRateText(e.target.value)}
-          />
-        )}
+        {(id) => <AmountInput id={id} value={rateText} onChange={setRateText} />}
       </Field>
       <div className="grid gap-4 sm:grid-cols-3">
         <Field label={t('salary.payday')}>

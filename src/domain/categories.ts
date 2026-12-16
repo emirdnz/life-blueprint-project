@@ -211,19 +211,56 @@ export const DEFAULT_CATEGORIES: readonly DefaultCategory[] = [
     keywords: { tr: ['maaş', 'maas'], en: ['salary', 'paycheck', 'payroll', 'wage'] },
   },
   {
+    key: 'advance',
+    kind: 'income',
+    icon: 'banknote',
+    keywords: { tr: ['avans'], en: ['advance'] },
+  },
+  {
+    key: 'overtime',
+    kind: 'income',
+    icon: 'clock',
+    keywords: { tr: ['mesai'], en: ['overtime'] },
+  },
+  {
+    key: 'bonus',
+    kind: 'income',
+    icon: 'award',
+    keywords: { tr: ['prim', 'ikramiye'], en: ['bonus'] },
+  },
+  {
     key: 'side-income',
     kind: 'income',
     icon: 'sparkles',
     keywords: {
-      tr: ['ek iş', 'freelance', 'prim', 'ikramiye', 'kira geliri', 'satış'],
-      en: ['freelance', 'side gig', 'bonus', 'sale'],
+      tr: ['ek iş', 'freelance', 'kira geliri'],
+      en: ['freelance', 'side gig', 'side job'],
     },
+  },
+  {
+    key: 'sale',
+    kind: 'income',
+    icon: 'tag',
+    keywords: { tr: ['satış', 'sattım'], en: ['sale', 'sold'] },
+  },
+  {
+    key: 'refund',
+    kind: 'income',
+    icon: 'undo',
+    keywords: { tr: ['iade'], en: ['refund', 'cashback'] },
+  },
+  {
+    // The same words as the expense: a "+" before the amount says it came in.
+    key: 'gift-income',
+    kind: 'income',
+    icon: 'gift',
+    keywords: { tr: ['hediye'], en: ['gift', 'present'] },
   },
   {
     key: 'other-income',
     kind: 'income',
     icon: 'circle-plus',
-    keywords: { tr: ['iade', 'gelir', 'getiri'], en: ['refund', 'cashback', 'income'] },
+    keywords: { tr: ['gelir', 'getiri'], en: ['income'] },
   },
 ];
 
@@ -239,6 +276,24 @@ export function seedCategories(): Category[] {
     order: index,
     archived: false,
   }));
+}
+
+/** The icon of a category the person added. */
+export const OWN_CATEGORY_ICON = 'star';
+
+/**
+ * The stored categories with the built-in ones that came later, so a ledger started with an older
+ * version offers them too. In the app's own order; the person's own ones before "other".
+ */
+export function withBuiltIns(stored: readonly Category[]): Category[] {
+  const known = new Map(stored.map((c) => [c.key ?? c.id, c]));
+  const builtIn = seedCategories().map((c) => ({
+    ...(known.get(c.key ?? c.id) ?? c),
+    order: c.order,
+  }));
+  const own = stored.filter((c) => !c.key || !defaultCategoryByKey.has(c.key));
+  const isOther = (c: Category) => c.key === 'other-expense' || c.key === 'other-income';
+  return [...builtIn.filter((c) => !isOther(c)), ...own, ...builtIn.filter(isOther)];
 }
 
 export const FALLBACK_CATEGORY_ID: Record<CategoryKind, string> = {

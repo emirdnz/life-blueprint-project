@@ -5,8 +5,9 @@ import { newId, useLedger, useLedgerActions } from '@/data/queries';
 import type { Envelope } from '@/domain/budget';
 import { amountToInput, parseAmount } from '@/domain/money';
 import type { Account, Goal, Id, Minor } from '@/domain/types';
+import { AmountInput } from '@/ui/AmountInput';
 import { Button } from '@/ui/Button';
-import { Field, Input } from '@/ui/Field';
+import { Field } from '@/ui/Field';
 import { useCategoryLabel, useMoney } from '@/ui/format';
 import { Sheet } from '@/ui/Sheet';
 import { MoneyText } from './MoneyText';
@@ -124,14 +125,12 @@ function GoalMoveForm({
         error={touched && invalid ? t('tx.amountInvalid') : undefined}
       >
         {(id) => (
-          <Input
+          <AmountInput
             id={id}
-            inputMode="decimal"
             autoFocus
-            className="amount h-14 font-display text-3xl"
+            className="h-14 font-display text-3xl"
             value={amountText}
-            placeholder="0"
-            onChange={(e) => setAmountText(e.target.value)}
+            onChange={setAmountText}
           />
         )}
       </Field>

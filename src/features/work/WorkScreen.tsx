@@ -12,6 +12,7 @@ import { longDate, useIntlLocale } from '@/ui/format';
 import { MonthNav } from '@/ui/MonthNav';
 import { Segmented } from '@/ui/Segmented';
 import { Sheet } from '@/ui/Sheet';
+import { ScreenTitle } from '../shell/ScreenTitle';
 
 const KINDS: readonly DayKind[] = ['work', 'leave', 'sick', 'unpaid', 'holiday'];
 const TONE: Record<DayKind, string> = {
@@ -65,9 +66,7 @@ export function WorkScreen() {
     <div className="flex flex-col gap-5">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="font-display text-[1.9rem] leading-tight font-medium">
-            {t('work.title')}
-          </h1>
+          <ScreenTitle screen="work">{t('work.title')}</ScreenTitle>
           <p className="mt-1 text-sm text-ink-3">{t('work.lead')}</p>
         </div>
         <MonthNav month={month} onChange={setMonth} />

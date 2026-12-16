@@ -196,7 +196,9 @@ export function TransactionsScreen() {
   return (
     <div className="flex flex-col gap-3 lg:h-[calc(100dvh-3.5rem)] lg:gap-4">
       <header className="flex flex-wrap items-center justify-between gap-x-8 gap-y-3">
-        <ScreenTitle screen="transactions">{t('nav.transactions')}</ScreenTitle>
+        <ScreenTitle screen="transactions" tour="transactions">
+          {t('nav.transactions')}
+        </ScreenTitle>
         {!phone && <QuickEntry onDetailed={openNew} className="w-full lg:w-[30rem]" />}
       </header>
 

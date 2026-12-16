@@ -27,10 +27,10 @@ const category = z.object({
   archived: z.boolean(),
 });
 
-const transaction = z.object({
+const transactionFields = z.object({
   id,
   kind: z.enum(['income', 'expense', 'transfer']),
-  amount: minor.refine((v) => v > 0),
+  amount: minor.refine((v) => v >= 0),
   accountId: id,
   toAccountId: id.optional(),
   categoryId: id.optional(),
@@ -46,6 +46,38 @@ const transaction = z.object({
     })
     .optional(),
   goalId: id.optional(),
+  advance: z
+    .object({ amount: minor.refine((v) => v > 0), until: isoDate, over: minor.optional() })
+    .optional(),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+});
+/** Nothing is left of a salary that was all taken in advance; every other amount is above zero. */
+const transaction = transactionFields.refine((t) => t.amount > 0 || t.advance !== undefined);
+
+const hours = z.number().min(0);
+const salary = z.object({
+  basis: z.enum(['monthly', 'daily', 'hourly']),
+  rate: minor.refine((v) => v > 0),
+  payday: z.number().int().min(1).max(31),
+  dailyHours: z.number().positive(),
+  overtimeRate: z.number().positive(),
+  updatedAt: z.string(),
+});
+const workDay = z.object({
+  date: isoDate,
+  kind: z.enum(['work', 'leave', 'sick', 'unpaid', 'holiday']),
+  hours,
+  overtime: hours,
+  note: z.string().optional(),
+  updatedAt: z.string(),
+});
+const note = z.object({
+  id,
+  kind: z.enum(['diary', 'plan']),
+  date: isoDate,
+  text: z.string(),
+  done: z.boolean().optional(),
   createdAt: z.string(),
   updatedAt: z.string(),
 });
@@ -76,6 +108,9 @@ export const snapshotSchema = z
         )
         .max(100)
         .optional(),
+      salary: salary.optional(),
+      workDays: z.array(workDay).optional(),
+      notes: z.array(note).optional(),
     }),
     accounts: z.array(account),
     categories: z.array(category),

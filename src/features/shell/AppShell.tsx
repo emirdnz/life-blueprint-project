@@ -22,6 +22,7 @@ import { setPreferences, usePreferences } from '@/app/preferences';
 import { useSession } from '@/data/session';
 import { cn } from '@/ui/cn';
 import { usePhone } from '@/ui/useMediaQuery';
+import { News } from '../help/HelpSheet';
 import { useEditor } from '../transactions/editorContext';
 import { CommandPalette } from './CommandPalette';
 import { SyncBadge } from './SyncStatus';
@@ -236,6 +237,7 @@ export function AppShell() {
       )}
 
       <CommandPalette open={palette} onOpenChange={setPalette} />
+      <News />
     </div>
   );
 }

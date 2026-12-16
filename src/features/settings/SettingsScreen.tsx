@@ -1,4 +1,4 @@
-import { Download, KeyRound, LogOut, RotateCcw, Trash2, Upload, Compass } from 'lucide-react';
+import { Download, KeyRound, LogOut, RotateCcw, Trash2, Upload, Compass, X } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
@@ -14,6 +14,7 @@ import { todayIso } from '@/domain/dates';
 import type { LedgerSnapshot } from '@/domain/types';
 import { LOCALES, type Locale } from '@/i18n';
 import { Button } from '@/ui/Button';
+import { CategoryIcon } from '@/ui/CategoryIcon';
 import { cn } from '@/ui/cn';
 import { Select } from '@/ui/Field';
 import { Segmented } from '@/ui/Segmented';
@@ -43,6 +44,7 @@ export function SettingsScreen() {
       .catch((error: unknown) => console.warn('Older ledgers could not be read.', error));
   }, [ledgerId]);
   if (!view) return null;
+  const ownCategories = view.categories.filter((c) => !c.key && !c.archived);
   const names = new Intl.DisplayNames([i18n.language], { type: 'currency' });
 
   const download = (snapshot: LedgerSnapshot) => {
@@ -109,7 +111,9 @@ export function SettingsScreen() {
         if (dropped) void restore(dropped);
       }}
     >
-      <ScreenTitle screen="settings">{t('settings.title')}</ScreenTitle>
+      <ScreenTitle screen="settings" tour="settings">
+        {t('settings.title')}
+      </ScreenTitle>
 
       <div className="gap-x-14 lg:columns-2 [&>section]:mb-8 [&>section]:break-inside-avoid">
         <Group tour="look" title={t('settings.appearance')}>
@@ -165,6 +169,43 @@ export function SettingsScreen() {
             </Select>
           </Row>
         </Group>
+
+        {ownCategories.length > 0 && (
+          <Group title={t('settings.ownCategories')} hint={t('settings.ownCategoriesHint')}>
+            <ul className="flex flex-wrap gap-1.5">
+              {ownCategories.map((c) => (
+                <li
+                  key={c.id}
+                  className="flex h-10 items-center gap-1.5 rounded-full border border-rule pl-1 text-sm"
+                >
+                  <CategoryIcon
+                    icon={c.icon}
+                    income={c.kind === 'income'}
+                    className="size-7 [&_svg]:size-4"
+                  />
+                  {c.name}
+                  <button
+                    type="button"
+                    aria-label={t('settings.removeCategory', { name: c.name })}
+                    title={t('settings.removeCategory', { name: c.name })}
+                    onClick={() => {
+                      void actions.saveCategory({ ...c, archived: true });
+                      toast(t('settings.categoryRemoved', { name: c.name }), {
+                        action: {
+                          label: t('tx.undo'),
+                          onClick: () => void actions.saveCategory(c),
+                        },
+                      });
+                    }}
+                    className="grid size-9 place-items-center rounded-full text-ink-3 hover:text-loss"
+                  >
+                    <X className="size-4" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </Group>
+        )}
 
         <Group tour="backup" title={t('settings.data')} hint={t('settings.dataHint')}>
           <div

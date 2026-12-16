@@ -19,11 +19,12 @@ import { applyPicks, keepPicks, type QuickPicks } from '@/domain/quickPicks';
 import type { Transaction } from '@/domain/types';
 import { KIND_ICONS } from '@/ui/accountIcons';
 import { Amount } from '@/ui/Amount';
+import { AmountInput } from '@/ui/AmountInput';
 import { Button } from '@/ui/Button';
-import { CategoryIcon } from '@/ui/CategoryIcon';
 import { cn } from '@/ui/cn';
-import { controlClass } from '@/ui/Field';
 import { nearDate, useCategoryLabel, useIntlLocale } from '@/ui/format';
+import { CategoryPicker } from './CategoryPicker';
+import { debtChoiceOf } from './debtChoices';
 import type { Draft } from './TransactionSheet';
 import { useTransactionCommands } from './useTransactionCommands';
 
@@ -122,6 +123,25 @@ export const QuickEntry = forwardRef<
     input.current?.focus();
   };
 
+  /** Opens the full form with what is here so far. */
+  const openDetailed = (categoryId = entry.categoryId) => {
+    setFocused(false);
+    onDetailed(
+      untouched && !categoryId
+        ? {}
+        : {
+            kind: entry.kind,
+            amount: entry.amount ?? undefined,
+            categoryId,
+            accountId: account?.id,
+            date: entry.date,
+            note: entry.note,
+            planned: entry.status === 'planned',
+          },
+    );
+    clear();
+  };
+
   const save = async () => {
     if (!account) {
       toast(t('quick.needAccount'));
@@ -218,23 +238,7 @@ export const QuickEntry = forwardRef<
             size="icon"
             aria-label={t('quick.detailed')}
             title={t('quick.detailed')}
-            onClick={() => {
-              setFocused(false);
-              onDetailed(
-                untouched
-                  ? {}
-                  : {
-                      kind: entry.kind,
-                      amount: entry.amount ?? undefined,
-                      categoryId: entry.categoryId,
-                      accountId: account?.id,
-                      date: entry.date,
-                      note: entry.note,
-                      planned: entry.status === 'planned',
-                    },
-              );
-              clear();
-            }}
+            onClick={() => openDetailed()}
           >
             <SlidersHorizontal />
           </Button>
@@ -325,42 +329,32 @@ export const QuickEntry = forwardRef<
             </div>
 
             {part === 'amount' && (
-              <input
+              <AmountInput
                 // The amount field answers the amount chip, so it takes the cursor when it opens.
                 autoFocus
                 aria-label={t('tx.amount')}
-                inputMode="decimal"
-                autoComplete="off"
                 enterKeyHint="done"
-                placeholder="0"
                 value={amountText}
-                onChange={(e) => {
-                  const amount = parseAmount(e.target.value);
-                  setAmountText(e.target.value);
+                onChange={(text) => {
+                  const amount = parseAmount(text);
+                  setAmountText(text);
                   setNudge(false);
                   setPicks((p) => ({ ...p, amount: amount && amount > 0 ? amount : null }));
                 }}
-                className={cn(controlClass, 'amount mt-2.5 h-12 font-display text-2xl')}
+                className="mt-2.5 h-12 font-display text-2xl"
               />
             )}
             {part === 'place' && (
               <Choices>
-                {view.categories
-                  .filter((c) => !c.archived && c.kind === entry.kind)
-                  .map((c) => (
-                    <Choice
-                      key={c.id}
-                      active={c.id === entry.categoryId}
-                      onClick={() => pick({ categoryId: c.id, kind: undefined })}
-                    >
-                      <CategoryIcon
-                        icon={c.icon}
-                        income={c.kind === 'income'}
-                        className="size-6 [&_svg]:size-3.5"
-                      />
-                      {categoryLabel(c)}
-                    </Choice>
-                  ))}
+                <CategoryPicker
+                  compact
+                  kind={entry.kind}
+                  value={entry.categoryId}
+                  onPick={(id) =>
+                    // A debt needs a person too: the full form asks for them.
+                    debtChoiceOf(id) ? openDetailed(id) : pick({ categoryId: id, kind: undefined })
+                  }
+                />
               </Choices>
             )}
             {part === 'account' && (

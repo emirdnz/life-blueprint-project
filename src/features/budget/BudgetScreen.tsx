@@ -97,7 +97,9 @@ export function BudgetScreen() {
   return (
     <div className="flex flex-col gap-3 lg:h-[calc(100dvh-3.5rem)]">
       <header className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
-        <ScreenTitle screen="budget">{t('budget.title')}</ScreenTitle>
+        <ScreenTitle screen="budget" tour="budget">
+          {t('budget.title')}
+        </ScreenTitle>
         <div className="flex items-center gap-1">
           {!current && (
             <Button variant="ghost" size="sm" onClick={() => setAnchor(view.today)}>

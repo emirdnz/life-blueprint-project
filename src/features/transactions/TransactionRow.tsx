@@ -1,13 +1,14 @@
 import { Check } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { LedgerView } from '@/data/queries';
+import { wholeAmount } from '@/domain/advances';
 import { signedAmount } from '@/domain/balances';
 import type { Transaction } from '@/domain/types';
 import { Amount } from '@/ui/Amount';
 import { CategoryIcon } from '@/ui/CategoryIcon';
 import { cn } from '@/ui/cn';
 import { draggableClass } from '@/ui/dnd';
-import { useCategoryLabel, useTransactionTitle } from '@/ui/format';
+import { useCategoryLabel, useMoney, useTransactionTitle } from '@/ui/format';
 import { useEditor } from './editorContext';
 import { useHeldRow } from './transactionDrag';
 import { useTransactionCommands } from './useTransactionCommands';
@@ -30,6 +31,7 @@ export function TransactionRow({
   const { markDone } = useTransactionCommands();
   const title = useTransactionTitle();
   const categoryLabel = useCategoryLabel();
+  const money = useMoney();
   const { setNodeRef, listeners, dragging } = useHeldRow(tx);
   const category = tx.categoryId ? view.categoryById.get(tx.categoryId) : undefined;
   const planned = tx.status === 'planned';
@@ -60,6 +62,17 @@ export function TransactionRow({
         {tx.series?.mode === 'split' && (
           <span className="amount shrink-0 text-xs text-ink-3">
             {tx.series.index}/{tx.series.count}
+          </span>
+        )}
+        {tx.advance && (
+          <span
+            className="amount shrink-0 text-xs text-ink-3"
+            title={t('tx.advanceTaken', {
+              whole: money(wholeAmount(tx)),
+              taken: money(tx.advance.amount),
+            })}
+          >
+            {t('tx.lessAdvance', { amount: money(-tx.advance.amount) })}
           </span>
         )}
         {overdue ? (

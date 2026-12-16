@@ -60,7 +60,7 @@ export interface SeriesInfo {
 export interface Transaction {
   id: Id;
   kind: TransactionKind;
-  /** Always positive; the kind decides the direction. */
+  /** Always positive; the kind decides the direction. (Zero only when advances took a whole salary.) */
   amount: Minor;
   accountId: Id;
   /** Transfers only: the receiving account. */
@@ -72,8 +72,19 @@ export interface Transaction {
   series?: SeriesInfo;
   /** Money put toward (or taken back from) a saving goal. */
   goalId?: Id;
+  /** A salary only: the advances already taken off `amount` (see `advances.ts`). */
+  advance?: TakenAdvance;
   createdAt: string;
   updatedAt: string;
+}
+
+/** Pay that came in before payday and was taken off a salary. */
+export interface TakenAdvance {
+  amount: Minor;
+  /** The day of the last advance counted: the next salary looks only after it. */
+  until: IsoDate;
+  /** Advances bigger than the salary: this much is still to be taken off the next one. */
+  over?: Minor;
 }
 
 /** A monthly spending limit for one expense category: an envelope. */

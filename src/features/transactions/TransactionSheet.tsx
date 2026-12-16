@@ -2,18 +2,24 @@ import { Trash2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { defaultAccountFor, newId, useLedger } from '@/data/queries';
+import { isSalary, wholeAmount } from '@/domain/advances';
 import { FALLBACK_CATEGORY_ID } from '@/domain/categories';
+import { fromIso } from '@/domain/dates';
 import { amountToInput, parseAmount } from '@/domain/money';
 import { expandSeries, laterInSeries, SERIES_LIMIT, type RepeatMode } from '@/domain/series';
-import type { Id, IsoDate, Minor, Transaction, TransactionKind } from '@/domain/types';
+import type { Account, Id, IsoDate, Minor, Transaction, TransactionKind } from '@/domain/types';
+import { AmountInput } from '@/ui/AmountInput';
 import { Button } from '@/ui/Button';
-import { CategoryIcon } from '@/ui/CategoryIcon';
-import { cn } from '@/ui/cn';
 import { Field, Input, Select } from '@/ui/Field';
-import { shortDate, useCategoryLabel, useIntlLocale, useMoney } from '@/ui/format';
+import { shortDate, useIntlLocale, useMoney } from '@/ui/format';
 import { Segmented } from '@/ui/Segmented';
 import { Sheet, sheetActions } from '@/ui/Sheet';
+import { CategoryPicker } from './CategoryPicker';
+import { debtChoiceOf } from './debtChoices';
 import { useTransactionCommands } from './useTransactionCommands';
+
+/** In the list of people: someone who is not in the ledger yet. */
+const NEW_PERSON = 'new';
 
 export interface Draft {
   kind: TransactionKind;
@@ -63,10 +69,17 @@ function TransactionForm({
   const { t, i18n } = useTranslation();
   const { view } = useLedger();
   const locale = useIntlLocale();
-  const categoryLabel = useCategoryLabel();
   const money = useMoney();
-  const { create, createSeries, update, updateMany, remove, removeMany, realizePart } =
-    useTransactionCommands();
+  const {
+    create,
+    createSeries,
+    createWithPerson,
+    update,
+    updateMany,
+    remove,
+    removeMany,
+    realizePart,
+  } = useTransactionCommands();
 
   const initial = useMemo(() => {
     const kind = transaction?.kind ?? draft?.kind ?? 'expense';
@@ -78,8 +91,12 @@ function TransactionForm({
     const goalKnown = (view?.goals ?? []).some((g) => g.id === goalId);
     return {
       kind,
+      // A planned salary is edited whole; its advances come off by themselves.
       amountText: transaction
-        ? amountToInput(transaction.amount, i18n.language)
+        ? amountToInput(
+            transaction.status === 'planned' ? wholeAmount(transaction) : transaction.amount,
+            i18n.language,
+          )
         : draft?.amount
           ? amountToInput(draft.amount, i18n.language)
           : '',
@@ -91,6 +108,8 @@ function TransactionForm({
       planned: transaction ? transaction.status === 'planned' : (draft?.planned ?? false),
       goalId: goalKnown ? goalId : '',
       partText: '',
+      person: accounts.find((a) => a.kind === 'person' && !a.archived)?.id ?? NEW_PERSON,
+      personName: '',
       repeat: 'none' as RepeatMode,
       countText: '12',
       applyLater: false,
@@ -99,19 +118,32 @@ function TransactionForm({
 
   const [form, setForm] = useState(initial);
   const [touched, setTouched] = useState(false);
+  const [newPersonId] = useState(newId);
   if (!view) return null;
 
   const set = <K extends keyof typeof form>(key: K, value: (typeof form)[K]) =>
     setForm((f) => ({ ...f, [key]: value }));
   const amount = parseAmount(form.amountText);
-  const amountError =
-    touched && (amount === null || amount <= 0) ? t('tx.amountInvalid') : undefined;
+  // A salary its advances used up came in as zero; any other entry needs an amount.
+  const advance = transaction?.advance;
+  const cameEmpty = transaction?.status === 'done' && advance !== undefined && amount === 0;
+  const amountValid = amount !== null && (amount > 0 || cameEmpty);
+  const amountError = touched && !amountValid ? t('tx.amountInvalid') : undefined;
   const sameAccount = form.kind === 'transfer' && form.accountId === form.toAccountId;
-  const categories = view.categories.filter((c) => !c.archived && c.kind === form.kind);
+  // Borrowed, or paid back by someone: a transfer from that person, so the debt is kept.
+  const debt = form.kind === 'income' ? debtChoiceOf(form.categoryId) : undefined;
+  const people = view.accounts.filter((a) => a.kind === 'person' && !a.archived);
+  const newPerson = debt !== undefined && form.person === NEW_PERSON;
+  const personMissing = newPerson && !form.personName.trim();
   const accounts = view.accounts.filter(
     (a) => !a.archived || a.id === form.accountId || a.id === form.toAccountId,
   );
   const future = form.date > view.today;
+  const willPlan = form.planned || future;
+  const category = view.categoryById.get(form.categoryId);
+  const salary = form.kind === 'income' && category?.key === 'salary';
+  /** What is left of this planned salary after the advances already taken. */
+  const advancesLeft = (whole: Minor) => Math.max(0, whole - (advance?.amount ?? 0));
   const repeatModes: RepeatMode[] =
     form.kind === 'expense'
       ? ['none', 'monthly', 'weekly', 'yearly', 'split']
@@ -126,13 +158,15 @@ function TransactionForm({
     (savingsIds.has(form.accountId) || savingsIds.has(form.toAccountId));
   // Only part of a planned entry happened: half the salary came in, part of a bill was paid.
   const part = parseAmount(form.partText);
-  const canSplit = transaction?.status === 'planned' && !form.applyLater;
-  const partValid = part !== null && part > 0 && amount !== null && part < amount;
+  const canSplit = transaction?.status === 'planned' && !form.applyLater && !debt;
+  const partOf =
+    amount === null ? 0 : transaction?.status === 'planned' ? advancesLeft(amount) : amount;
+  const partValid = part !== null && part > 0 && part < partOf;
   const laterCount = Math.max(0, later.length - 1);
 
   const build = (): Transaction => {
     const stamp = new Date().toISOString();
-    return {
+    const entry: Transaction = {
       id: transaction?.id ?? newId(),
       kind: form.kind,
       amount: amount ?? 0,
@@ -141,16 +175,30 @@ function TransactionForm({
       categoryId:
         form.kind === 'transfer' ? undefined : form.categoryId || FALLBACK_CATEGORY_ID[form.kind],
       date: form.date,
-      status: form.planned || future ? 'planned' : 'done',
+      status: willPlan ? 'planned' : 'done',
       note: form.note.trim(),
       series: transaction?.series,
       goalId: forGoal && form.goalId ? form.goalId : undefined,
       createdAt: transaction?.createdAt ?? stamp,
       updatedAt: stamp,
     };
+    if (debt) {
+      return {
+        ...entry,
+        kind: 'transfer',
+        accountId: newPerson ? newPersonId : form.person,
+        toAccountId: form.accountId,
+        categoryId: undefined,
+        note: entry.note || t(`tx.debts.${debt}`),
+      };
+    }
+    if (!advance || !isSalary(entry, category)) return entry;
+    // Already came in: the advances were taken off then. Coming in now: they are taken off here.
+    if (transaction.status === 'done') return { ...entry, advance };
+    return willPlan ? entry : { ...entry, amount: advancesLeft(entry.amount), advance };
   };
   const valid =
-    amount !== null && amount > 0 && !sameAccount && Boolean(form.accountId) && Boolean(form.date);
+    amountValid && !sameAccount && !personMissing && Boolean(form.accountId) && Boolean(form.date);
   const preview =
     !transaction && valid && form.repeat !== 'none'
       ? expandSeries(build(), form.repeat, count, view.today, () => '')
@@ -160,7 +208,23 @@ function TransactionForm({
     setTouched(true);
     if (!valid) return;
     const tx = build();
-    if (transaction && form.applyLater && laterCount > 0) {
+    if (newPerson) {
+      const list = transaction ? [tx] : expandSeries(tx, form.repeat, count, view.today, newId);
+      const stamp = new Date().toISOString();
+      const person: Account = {
+        id: newPersonId,
+        name: form.personName.trim(),
+        kind: 'person',
+        // Someone who pays back owed it before; someone who lends owed nothing.
+        openingBalance: debt === 'collected' ? list.reduce((sum, e) => sum + e.amount, 0) : 0,
+        order: Math.max(0, ...view.accounts.map((a) => a.order)) + 1,
+        archived: false,
+        // The account has to be there on the day of the entry, or the entry would not move it.
+        createdAt: tx.date < view.today ? fromIso(tx.date).toISOString() : stamp,
+        updatedAt: stamp,
+      };
+      await createWithPerson(person, list, transaction);
+    } else if (transaction && form.applyLater && laterCount > 0) {
       const rest = later.slice(1).map((t) => ({
         ...t,
         kind: tx.kind,
@@ -170,6 +234,7 @@ function TransactionForm({
         categoryId: tx.categoryId,
         note: tx.note,
         goalId: tx.goalId,
+        advance: undefined,
       }));
       await updateMany([tx, ...rest], later);
     } else if (transaction) await update(tx);
@@ -183,7 +248,14 @@ function TransactionForm({
   const savePart = async () => {
     setTouched(true);
     if (!transaction || part === null || !partValid || !valid) return;
-    await realizePart({ ...build(), status: 'planned' }, part, view.today, transaction);
+    const whole = build();
+    const left: Transaction = { ...whole, status: 'planned' };
+    // The part that came in is part of what is left after the advances.
+    if (advance && whole.status === 'planned' && isSalary(whole, category)) {
+      left.amount = advancesLeft(whole.amount);
+      left.advance = advance;
+    }
+    await realizePart(left, part, view.today, transaction);
     onDone();
   };
 
@@ -214,16 +286,38 @@ function TransactionForm({
       />
 
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label={t('tx.amount')} error={amountError}>
+        <Field
+          label={t('tx.amount')}
+          error={amountError}
+          hint={
+            !salary ? undefined : transaction?.status === 'planned' &&
+              advance &&
+              amount !== null ? (
+              <span className="amount">
+                {t(willPlan ? 'tx.salaryLeft' : 'tx.salaryIn', {
+                  taken: money(advance.amount),
+                  left: money(advancesLeft(amount)),
+                })}
+              </span>
+            ) : transaction?.status === 'done' && advance ? (
+              <span className="amount">
+                {t('tx.advanceTaken', {
+                  whole: money((amount ?? 0) + advance.amount),
+                  taken: money(advance.amount),
+                })}
+              </span>
+            ) : willPlan ? (
+              t('tx.salaryWhole')
+            ) : undefined
+          }
+        >
           {(id) => (
-            <Input
+            <AmountInput
               id={id}
-              inputMode="decimal"
               autoFocus={!transaction}
               value={form.amountText}
-              onChange={(e) => set('amountText', e.target.value)}
-              placeholder="0"
-              className="amount h-14 font-display text-3xl"
+              onChange={(text) => set('amountText', text)}
+              className="h-14 font-display text-3xl"
               aria-invalid={Boolean(amountError)}
             />
           )}
@@ -246,34 +340,46 @@ function TransactionForm({
       {form.kind !== 'transfer' ? (
         <fieldset>
           <legend className="mb-2 text-sm font-medium text-ink-2">{t('tx.category')}</legend>
-          <div className="flex flex-wrap gap-1.5">
-            {categories.map((c) => {
-              const active = form.categoryId === c.id;
-              return (
-                <button
-                  key={c.id}
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() => set('categoryId', active ? '' : c.id)}
-                  className={cn(
-                    'flex h-10 items-center gap-1.5 rounded-full border pr-3 pl-1 text-sm transition-colors sm:h-9',
-                    active
-                      ? 'border-pen bg-pen-soft text-ink'
-                      : 'border-rule text-ink-2 hover:border-ink-3',
-                  )}
-                >
-                  <CategoryIcon
-                    icon={c.icon}
-                    income={c.kind === 'income'}
-                    className="size-7 [&_svg]:size-4"
-                  />
-                  {categoryLabel(c)}
-                </button>
-              );
-            })}
-          </div>
+          <CategoryPicker
+            kind={form.kind}
+            value={form.categoryId}
+            onPick={(id) => setForm((f) => ({ ...f, categoryId: f.categoryId === id ? '' : id }))}
+          />
         </fieldset>
       ) : null}
+
+      {debt && (
+        <div className="grid gap-4 rounded-xl bg-sunken p-4 sm:grid-cols-2">
+          <Field label={t(`tx.debtWho.${debt}`)} hint={t(`tx.debtHint.${debt}`)}>
+            {(id) => (
+              <Select id={id} value={form.person} onChange={(e) => set('person', e.target.value)}>
+                {people.map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {a.name}
+                  </option>
+                ))}
+                <option value={NEW_PERSON}>{t('tx.newPerson')}</option>
+              </Select>
+            )}
+          </Field>
+          {newPerson && (
+            <Field
+              label={t('tx.personName')}
+              error={touched && personMissing ? t('tx.personMissing') : undefined}
+            >
+              {(id) => (
+                <Input
+                  id={id}
+                  value={form.personName}
+                  maxLength={80}
+                  placeholder={t('tx.personPlaceholder')}
+                  onChange={(e) => set('personName', e.target.value)}
+                />
+              )}
+            </Field>
+          )}
+        </div>
+      )}
 
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label={t(form.kind === 'transfer' ? 'tx.fromAccount' : 'tx.account')}>
@@ -426,7 +532,7 @@ function TransactionForm({
         <label className="flex items-start gap-3 rounded-xl bg-sunken px-4 py-2.5 only:col-span-full">
           <input
             type="checkbox"
-            checked={form.planned || future}
+            checked={willPlan}
             disabled={future}
             onChange={(e) => set('planned', e.target.checked)}
             className="mt-0.5 size-5 accent-[var(--pen)]"
@@ -445,13 +551,10 @@ function TransactionForm({
             <span className="block text-sm text-ink-3">{t('tx.partialHint')}</span>
           </span>
           <div className="flex items-center gap-2">
-            <Input
+            <AmountInput
               aria-label={t('tx.partial')}
-              inputMode="decimal"
-              className="amount"
               value={form.partText}
-              placeholder="0"
-              onChange={(e) => set('partText', e.target.value)}
+              onChange={(text) => set('partText', text)}
               onKeyDown={(e) => {
                 // Enter here records the part; it must not save the whole entry.
                 if (e.key !== 'Enter') return;

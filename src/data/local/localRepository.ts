@@ -1,3 +1,4 @@
+import { withBuiltIns } from '@/domain/categories';
 import type { LedgerMeta, LedgerSnapshot } from '@/domain/types';
 import type { LedgerData, LedgerId, LedgerRepository } from '../repository';
 import type { RecordKind } from '../sync/protocol';
@@ -46,7 +47,12 @@ export function createLocalRepository(
     const transactions = stored.filter(
       (t) => known.has(t.accountId) && (t.toAccountId === undefined || known.has(t.toAccountId)),
     );
-    return { meta: meta?.value, accounts, categories, transactions };
+    return {
+      meta: meta?.value,
+      accounts,
+      categories: meta ? withBuiltIns(categories) : categories,
+      transactions,
+    };
   };
 
   return {
@@ -78,6 +84,12 @@ export function createLocalRepository(
         await noteAll('transaction', transactions);
         await noteAll('account', [account]);
         return { account, transactions };
+      });
+    },
+    putCategories(categories) {
+      return write(async () => {
+        await db.categories.bulkPut(categories);
+        await noteAll('category', categories);
       });
     },
     putTransactions(transactions) {

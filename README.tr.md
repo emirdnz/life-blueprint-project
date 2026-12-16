@@ -58,7 +58,8 @@ Menü çalışan birinin sorularına göre: **Cüzdanım** nakit, banka ve birik
 kredileri ve kişileri — borç eksi işaretsiz yazılır, kredinin taksitleri sonradan düzeltilebilir (tutar,
 kalan sayı, tarih, ödeme hesabı). **Maaşım** ayın hak edilenini hesaplar (aylık, günlük ya da saatlik
 maaş, mesai, ücretsiz izin) ve alınan maaş ve avanslarla yan yana koyar; **Mesai ve İzin** saatler,
-mesai ve izinler için bir ay takvimi. **Günlüğüm** günlük notları ve hayat, kariyer planlarını tutar.
+mesai ve izinler için bir ay takvimi. Aldığın avans, beklenen maaştan düşülür; gerçekten ne geleceğini
+görürsün. **Günlüğüm** günlük notları ve hayat, kariyer planlarını tutar.
 
 ### İstediğin zaman aralığı
 
@@ -75,7 +76,8 @@ açılır; istediğin ay ya da yıl, burada ve Hareketlerim'de tek tık uzakta.
 - **Gizli.** Takip yok, reklam yok. Ekranını birine gösterirken tek düğmeyle bütün tutarlar bulanıklaşır.
 - **Senin.** Sunucu da senin; her şeyin yedeği tek tıkla iner.
 
-Ayrıca: komut penceresi (Ctrl K), açık ve koyu tema, 11 para birimi ve her ekranda kısa bir tanıtım.
+Ayrıca: komut penceresi (Ctrl K), açık ve koyu tema, 11 para birimi, kendi
+kalemlerin ve her ekranda yapılabilen her şeyi örnekleriyle listeleyen bir “?”.
 
 ## Bilgisayarında çalıştır
 

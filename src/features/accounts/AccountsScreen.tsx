@@ -119,7 +119,7 @@ export function AccountsScreen({ group }: { group?: AccountGroup } = {}) {
   return (
     <div className="flex flex-col gap-4 lg:h-[calc(100dvh-3.5rem)]">
       <header className="flex flex-wrap items-center justify-between gap-4">
-        <ScreenTitle screen="accounts">
+        <ScreenTitle screen={group ?? 'wallet'} tour="accounts">
           {group ? t(group === 'debts' ? 'nav.debts' : 'nav.wallet') : t('accounts.title')}
         </ScreenTitle>
         <Button data-tour="add" variant="primary" onClick={() => setEditing('new')}>

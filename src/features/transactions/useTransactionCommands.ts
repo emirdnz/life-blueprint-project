@@ -33,6 +33,35 @@ export function useTransactionCommands() {
     [actions, label, t],
   );
 
+  /**
+   * Money borrowed from, or paid back by, someone who was not in the ledger: their account and the
+   * entries are saved together, and one undo takes both back (`before` is the entry this replaced).
+   */
+  const createWithPerson = useCallback(
+    async (person: Account, list: Transaction[], before?: Transaction) => {
+      const [first] = list;
+      if (!first) return;
+      await actions.saveAccount(person);
+      await actions.saveTransactions(list);
+      toast(
+        t(first.status === 'planned' ? 'quick.planned' : 'quick.saved', { title: label(first) }),
+        {
+          description: t('tx.personAdded', { name: person.name }),
+          action: {
+            label: t('tx.undo'),
+            onClick: () => {
+              void (async () => {
+                await actions.deleteAccount(person.id);
+                if (before) await actions.saveTransaction(before);
+              })();
+            },
+          },
+        },
+      );
+    },
+    [actions, label, t],
+  );
+
   const remove = useCallback(
     async (tx: Transaction) => {
       const removed = await actions.deleteTransaction(tx.id);
@@ -171,6 +200,7 @@ export function useTransactionCommands() {
   return {
     create,
     createSeries,
+    createWithPerson,
     remove,
     removeMany,
     markDone,

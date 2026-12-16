@@ -423,7 +423,11 @@ export function parseQuickEntry(text: string, ctx: QuickEntryContext): QuickEntr
 
   // ── category ──────────────────────────────────────────
   const remainingText = ` ${norm.filter((_, i) => !used.has(i)).join(' ')} `;
-  const activeCategories = ctx.categories.filter((c) => !c.archived);
+  // "+hediye 500" is a gift that came in, "hediye 500" one that was bought.
+  const signed = chosen?.sign ? (chosen.sign === 1 ? 'income' : 'expense') : undefined;
+  const activeCategories = ctx.categories.filter(
+    (c) => !c.archived && (!signed || c.kind === signed),
+  );
   const keywordsOf = (c: Category): string[] => {
     const builtIn = c.key ? defaultCategoryByKey.get(c.key) : undefined;
     const words = builtIn ? [...builtIn.keywords.tr, ...builtIn.keywords.en] : [];

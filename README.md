@@ -62,7 +62,8 @@ due day (or the month's end), so a card bill does not make today look short. Bel
 numbers, **My money** and **I owe**, instead of a single net worth.
 **My pay** works out what the month has earned — monthly, daily or hourly pay, overtime, unpaid leave —
 next to the pay and advances already received; **Work and leave** is a month calendar for hours,
-overtime and days off. **Journal** keeps daily notes and plans for life and career.
+overtime and days off. An advance comes off the next salary you expect, so you see what is still to
+come. **Journal** keeps daily notes and plans for life and career.
 
 ### Any stretch of time
 
@@ -79,7 +80,8 @@ three years, or any range you pick; any month or year is one click away, here an
 - **Private.** No tracking and no ads. One switch blurs every amount while you show your screen.
 - **Yours.** The server is your own, and a backup of everything is one click away.
 
-Also: a command palette (Ctrl K), light and dark themes, 11 currencies and a short tour of every screen.
+Also: a command palette (Ctrl K), light and dark themes, 11 currencies, your own
+categories, and a “?” on every screen that lists everything it can do, with examples.
 
 ## Quick start
 

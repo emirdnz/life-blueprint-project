@@ -8,6 +8,7 @@ import { amountToInput, parseAmount } from '@/domain/money';
 import { evenParts, monthsUntil } from '@/domain/goals';
 import { expandSeries, shiftMonths } from '@/domain/series';
 import type { Goal, Minor, Transaction } from '@/domain/types';
+import { AmountInput } from '@/ui/AmountInput';
 import { Button } from '@/ui/Button';
 import { Field, Input, Select } from '@/ui/Field';
 import { monthTitle, shortDate, useIntlLocale, useMoney } from '@/ui/format';
@@ -183,16 +184,7 @@ function GoalForm({ goal, onDone }: { goal?: Goal; onDone: () => void }) {
           label={t('budget.goalTarget')}
           error={touched && targetInvalid ? t('tx.amountInvalid') : undefined}
         >
-          {(id) => (
-            <Input
-              id={id}
-              inputMode="decimal"
-              className="amount"
-              value={targetText}
-              placeholder="0"
-              onChange={(e) => setTargetText(e.target.value)}
-            />
-          )}
+          {(id) => <AmountInput id={id} value={targetText} onChange={setTargetText} />}
         </Field>
         <Field label={t('budget.goalDue')}>
           {(id) => (

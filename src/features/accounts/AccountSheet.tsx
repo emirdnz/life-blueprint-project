@@ -6,13 +6,17 @@ import { newId, useLedger, useLedgerActions } from '@/data/queries';
 import { todayIso } from '@/domain/dates';
 import { amountToInput, parseAmount } from '@/domain/money';
 import { expandSeries, SERIES_LIMIT, shiftMonths } from '@/domain/series';
-import type { Account, AccountKind, Transaction } from '@/domain/types';
+import type { Account, AccountKind, Minor, Transaction } from '@/domain/types';
+import { AmountInput } from '@/ui/AmountInput';
 import { Button } from '@/ui/Button';
 import { Field, Input, Select } from '@/ui/Field';
 import { monthTitle, useIntlLocale, useMoney } from '@/ui/format';
 import { Segmented } from '@/ui/Segmented';
 import { Sheet } from '@/ui/Sheet';
 import { Switch } from '@/ui/Switch';
+
+/** A card or a loan is money owed: it is typed as a plain number and kept below zero. */
+const isDebt = (kind: AccountKind) => kind === 'card' || kind === 'loan';
 
 export function AccountSheet({
   account,
@@ -39,9 +43,25 @@ export function AccountSheet({
   );
   const [name, setName] = useState(account?.name ?? '');
   const [kind, setKind] = useState<AccountKind>(account?.kind ?? defaultKind ?? 'bank');
+  /** The opening balance as the field shows it: a debt without a minus, money left on a card with a plus. */
+  const openingText = (value: Minor, of: AccountKind) => {
+    if (of === 'person') return amountToInput(Math.abs(value), i18n.language);
+    if (!isDebt(of)) return amountToInput(value, i18n.language);
+    return (value > 0 ? '+' : '') + amountToInput(Math.abs(value), i18n.language);
+  };
   const [opening, setOpening] = useState(
-    account ? amountToInput(account.openingBalance, i18n.language) : '',
+    account ? openingText(account.openingBalance, account.kind) : '',
   );
+  /** Person accounts: who owes whom. */
+  const [owing, setOwing] = useState<'me' | 'them'>(
+    account && account.openingBalance > 0 ? 'them' : 'me',
+  );
+  const typedOpening = (): Minor | null => {
+    const amount = parseAmount(opening);
+    if (amount === null || (!isDebt(kind) && kind !== 'person')) return amount;
+    const ahead = kind === 'person' ? owing === 'them' : opening.trim().startsWith('+');
+    return ahead ? Math.abs(amount) : 0 - Math.abs(amount);
+  };
   const [archived, setArchived] = useState(account?.archived ?? false);
   const [dueDay, setDueDay] = useState(account?.dueDay ? String(account.dueDay) : '');
   const dueDayValue = Number.parseInt(dueDay, 10);
@@ -95,7 +115,7 @@ export function AccountSheet({
   const openingValue = autoOpening
     ? -planDebt - moved
     : opening.trim()
-      ? parseAmount(opening)
+      ? typedOpening()
       : plan && !account
         ? -planDebt
         : 0;
@@ -209,16 +229,7 @@ export function AccountSheet({
                     : undefined
                 }
               >
-                {(fid) => (
-                  <Input
-                    id={fid}
-                    inputMode="decimal"
-                    className="amount"
-                    value={instalment}
-                    placeholder="0"
-                    onChange={(e) => setInstalment(e.target.value)}
-                  />
-                )}
+                {(fid) => <AmountInput id={fid} value={instalment} onChange={setInstalment} />}
               </Field>
               <Field label={t('accounts.left')}>
                 {(fid) => (
@@ -279,29 +290,49 @@ export function AccountSheet({
             )}
           </Field>
         )}
+        {kind === 'person' && (
+          <Segmented
+            label={t('accounts.owing')}
+            value={owing}
+            onChange={setOwing}
+            options={(['me', 'them'] as const).map((value) => ({
+              value,
+              label: t(`accounts.owings.${value}`),
+            }))}
+            className="w-full"
+            size="sm"
+          />
+        )}
         <Field
-          label={t('accounts.opening')}
+          label={t(
+            kind === 'person'
+              ? 'accounts.openingPerson'
+              : !isDebt(kind)
+                ? 'accounts.opening'
+                : account
+                  ? 'accounts.openingDebtThen'
+                  : 'accounts.openingDebt',
+          )}
           hint={t(
             kind === 'loan' && !account
               ? 'accounts.openingLoanHint'
               : kind === 'person'
                 ? 'accounts.openingPersonHint'
-                : 'accounts.openingHint',
+                : kind === 'card'
+                  ? 'accounts.openingCardHint'
+                  : kind === 'loan'
+                    ? 'accounts.openingDebtHint'
+                    : 'accounts.openingHint',
           )}
           error={touched && openingValue === null ? t('tx.amountInvalid') : undefined}
         >
           {(id) => (
-            <Input
+            <AmountInput
               id={id}
-              inputMode="decimal"
-              className="amount"
-              value={
-                autoOpening && account ? amountToInput(-planDebt - moved, i18n.language) : opening
-              }
-              placeholder="0"
-              onChange={(e) => {
+              value={autoOpening && account ? openingText(-planDebt - moved, kind) : opening}
+              onChange={(text) => {
                 setOpeningTyped(true);
-                setOpening(e.target.value);
+                setOpening(text);
               }}
             />
           )}

@@ -8,8 +8,9 @@ import { useLedgerActions } from '@/data/queries';
 import { CURRENCIES } from '@/domain/currencies';
 import { parseAmount } from '@/domain/money';
 import type { Minor } from '@/domain/types';
+import { AmountInput } from '@/ui/AmountInput';
 import { Button } from '@/ui/Button';
-import { Field, Input, Select } from '@/ui/Field';
+import { Field, Select } from '@/ui/Field';
 import { LanguageSwitch } from './LanguageSwitch';
 
 /** The three ways people pay. A ledger starts with all of them, so "kk market 350" works at once. */
@@ -124,13 +125,10 @@ export function SetupScreen() {
                 error={touched && amountOf(kind) === null ? t('tx.amountInvalid') : undefined}
               >
                 {(id) => (
-                  <Input
+                  <AmountInput
                     id={id}
-                    inputMode="decimal"
-                    className="amount"
                     value={texts[kind]}
-                    placeholder="0"
-                    onChange={(e) => setTexts((all) => ({ ...all, [kind]: e.target.value }))}
+                    onChange={(text) => setTexts((all) => ({ ...all, [kind]: text }))}
                   />
                 )}
               </Field>

@@ -18,6 +18,8 @@ export interface Preferences {
   hideAmounts: boolean;
   /** Screens whose short tour has been shown; each one starts by itself once. */
   toursSeen: readonly TourScreen[];
+  /** The date of the last “what is new” list this device has shown (see `help/types.ts`). */
+  newsSeen: string;
   /** Activity shows the big month calendar instead of the day strip. */
   calendar: boolean;
 }
@@ -50,6 +52,7 @@ export function readPreferences(): Preferences {
       : stored.tourSeen === true
         ? ['today']
         : [],
+    newsSeen: typeof stored.newsSeen === 'string' ? stored.newsSeen : '',
     calendar: stored.calendar === true,
   };
   return cache;

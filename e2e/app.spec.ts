@@ -19,7 +19,12 @@ const TOURS = ['today', 'transactions', 'budget', 'reports', 'accounts', 'settin
 /** Opens the demo ledger in English with every tour already seen. */
 async function openDemo(
   page: Page,
-  prefs: { hideAmounts?: boolean; toursSeen?: string[]; calendar?: boolean } = {},
+  prefs: {
+    hideAmounts?: boolean;
+    toursSeen?: string[];
+    newsSeen?: string;
+    calendar?: boolean;
+  } = {},
 ) {
   await page.goto('/');
   await page.evaluate(
@@ -31,6 +36,7 @@ async function openDemo(
       locale: 'en',
       theme: 'light',
       toursSeen: TOURS,
+      newsSeen: '9999',
       hideAmounts: false,
       ...prefs,
     }),
@@ -138,8 +144,46 @@ test('an account turned into a loan owes what its plan adds up to', async ({ pag
   await expect(sheet).toHaveCount(0);
   await visit(page, '/debts');
   await expect(
-    page.getByRole('button', { name: new RegExp(`^${name}`) }).first().getByText(/5,100/),
+    page
+      .getByRole('button', { name: new RegExp(`^${name}`) })
+      .first()
+      .getByText(/5,100/),
   ).toBeVisible();
+});
+
+test('a card debt is typed without a minus, with its thousands grouped', async ({ page }) => {
+  await openDemo(page);
+  await visit(page, '/debts');
+  await page.getByRole('button', { name: 'Add account' }).click();
+  const sheet = page.getByRole('dialog', { name: 'New account' });
+  await sheet.getByLabel('Name').fill('Second card');
+  const owed = sheet.getByLabel('What you owe now');
+  await owed.pressSequentially('150000');
+  await expect(owed).toHaveValue('150,000');
+  // A digit put in the middle keeps the cursor where the next one belongs.
+  await owed.press('Home');
+  await owed.press('ArrowRight');
+  await owed.pressSequentially('23');
+  await expect(owed).toHaveValue('12,350,000');
+  await owed.fill('1500');
+  await expect(owed).toHaveValue('1,500');
+  await sheet.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByRole('button', { name: /^Second card.*−\$1,500$/ })).toBeVisible();
+});
+
+test('“What is new” shows once to someone who used the app before', async ({ page }) => {
+  await openDemo(page);
+  await page.evaluate(() => {
+    const prefs = JSON.parse(localStorage.getItem('fd.prefs') ?? '{}') as object;
+    localStorage.setItem('fd.prefs', JSON.stringify({ ...prefs, newsSeen: '' }));
+  });
+  await page.reload();
+  const news = page.getByRole('dialog', { name: 'What is new' });
+  await expect(news).toContainText('Advances come off the salary');
+  await news.getByRole('button', { name: 'Got it' }).click();
+  await expect(news).toHaveCount(0);
+  await visit(page, '/budget');
+  await expect(news).toHaveCount(0);
 });
 
 test.describe('on a desktop', () => {
@@ -251,6 +295,76 @@ test.describe('on a desktop', () => {
     await expect(page.getByText(/^Saved: Transport .\$7\.25/)).toBeVisible();
   });
 
+  test('an advance comes off the salary to come, and the tick brings in the rest', async ({
+    page,
+  }) => {
+    // Between two paydays of the demo, so the next salary is still a plan.
+    await page.clock.setFixedTime(new Date(2026, 11, 16, 12));
+    await openDemo(page);
+    await page.getByLabel('Quick entry').fill('advance 500');
+    await page.getByLabel('Quick entry').press('Enter');
+    await expect(page.getByText(/^Saved: Advance .\$500/)).toBeVisible();
+    await visit(page, '/transactions');
+    await page.getByRole('button', { name: 'Next month' }).click();
+    const row = page
+      .getByRole('region', { name: 'To come' })
+      .getByRole('listitem')
+      .filter({ hasText: '−$500 advance' });
+    await expect(row).toHaveCount(1);
+    const left = Number(
+      ((await row.textContent()) ?? '').replace(/.*\+\$([\d,]+).*/, '$1').replace(/,/g, ''),
+    );
+    await row.getByRole('button').first().click();
+    const sheet = page.getByRole('dialog', { name: 'Edit entry' });
+    // The form holds the whole salary; saving it again changes nothing.
+    await expect(sheet.getByLabel('Amount')).toHaveValue((left + 500).toLocaleString('en-US'));
+    await sheet.getByRole('button', { name: 'Save' }).click();
+    await expect(sheet).toHaveCount(0);
+    await expect(row).toContainText(`+$${left.toLocaleString('en-US')}`);
+    await row.getByRole('button', { name: /^Done: / }).click();
+    await expect(page.getByText(`+$${left.toLocaleString('en-US')}`).first()).toBeVisible();
+    await page.getByRole('button', { name: 'Undo' }).first().click();
+    await expect(row).toContainText(`+$${left.toLocaleString('en-US')}`);
+  });
+
+  test('an own category is added from the entry and removed in Settings', async ({ page }) => {
+    await openDemo(page);
+    await page.getByLabel('Quick entry').fill('45');
+    await page.getByRole('button', { name: 'Where?' }).click();
+    await page.getByRole('button', { name: 'Add category' }).click();
+    await page.getByLabel('Name of the category').fill('Football');
+    await page.getByLabel('Name of the category').press('Enter');
+    await expect(page.getByRole('group', { name: 'Parts of the entry' })).toContainText('Football');
+    await page.keyboard.press('Enter');
+    await expect(page.getByText(/^Saved: Football .\$45/)).toBeVisible();
+    await visit(page, '/settings');
+    await page.getByRole('button', { name: 'Remove category: Football' }).click();
+    await expect(page.getByText('Category removed: Football')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Remove category: Football' })).toHaveCount(0);
+    await visit(page, '/');
+    await expect(page.locator('main').getByText('Football')).toBeVisible();
+  });
+
+  test('borrowed money is kept as a debt to that person, not as income', async ({ page }) => {
+    await openDemo(page);
+    const income = page.locator('dt', { hasText: 'In this month' }).locator('xpath=../dd');
+    const before = await income.textContent();
+    await page.getByLabel('Quick entry').fill('+300');
+    await page.getByRole('button', { name: 'Where?' }).click();
+    await page.getByRole('button', { name: 'Borrowed' }).click();
+    const sheet = page.getByRole('dialog', { name: 'New entry' });
+    await expect(sheet.getByLabel('Amount')).toHaveValue('300');
+    await sheet.getByLabel('From whom?').selectOption('+ New person');
+    await sheet.getByRole('button', { name: 'Save' }).click();
+    await expect(sheet.getByText('Write their name.')).toBeVisible();
+    await sheet.getByLabel('Their name').fill('Robin');
+    await sheet.getByRole('button', { name: 'Save' }).click();
+    await expect(page.getByText('Added to Debts: Robin')).toBeVisible();
+    await expect(income).toHaveText(before ?? '');
+    await visit(page, '/debts');
+    await expect(page.getByRole('button', { name: /^Robin.*−\$300$/ })).toBeVisible();
+  });
+
   test('a plan is paid, moved and charged elsewhere by dropping it', async ({ page }) => {
     await openDemo(page);
     await visit(page, '/transactions');
@@ -297,7 +411,13 @@ test.describe('on a desktop', () => {
     await page.keyboard.press('Escape');
     await expect(tour).toHaveCount(0);
     await visit(page, '/budget');
-    await page.getByRole('button', { name: 'Show me this screen' }).click();
+    await page.getByRole('button', { name: 'What can I do on this screen?' }).click();
+    const help = page.getByRole('dialog', { name: 'What can you do?' });
+    await expect(help).toContainText('What is an envelope?');
+    await help.getByRole('button', { name: 'Everywhere' }).click();
+    await expect(help).toContainText('Commands: Ctrl K');
+    await help.getByRole('button', { name: 'Budget', exact: true }).click();
+    await help.getByRole('button', { name: 'Show me on the screen' }).click();
     await expect(tour).toContainText('What is left in the envelopes');
   });
 

@@ -98,7 +98,7 @@ export function TodayScreen() {
             <p className="font-display text-[1.65rem] leading-tight text-ink sm:text-[1.9rem]">
               {countdown}
             </p>
-            <HelpButton screen="today" />
+            <HelpButton screen="today" tour="today" />
           </div>
         </div>
         {!phone && <QuickEntry onDetailed={openNew} className="w-full lg:w-[30rem]" />}

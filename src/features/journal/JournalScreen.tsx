@@ -9,6 +9,7 @@ import { cn } from '@/ui/cn';
 import { Input } from '@/ui/Field';
 import { longDate, shortDate, useIntlLocale } from '@/ui/format';
 import { Segmented } from '@/ui/Segmented';
+import { ScreenTitle } from '../shell/ScreenTitle';
 
 type Tab = Note['kind'];
 
@@ -22,9 +23,7 @@ export function JournalScreen() {
   return (
     <div className="flex max-w-3xl flex-col gap-5">
       <header>
-        <h1 className="font-display text-[1.9rem] leading-tight font-medium">
-          {t('journal.title')}
-        </h1>
+        <ScreenTitle screen="journal">{t('journal.title')}</ScreenTitle>
         <p className="mt-1 text-sm text-ink-3">{t('journal.lead')}</p>
       </header>
       <Segmented

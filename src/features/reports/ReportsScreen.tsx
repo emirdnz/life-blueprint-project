@@ -162,7 +162,9 @@ export function ReportsScreen() {
   return (
     <div className="flex flex-col gap-4">
       <header className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
-        <ScreenTitle screen="reports">{t('report.title')}</ScreenTitle>
+        <ScreenTitle screen="reports" tour="reports">
+          {t('report.title')}
+        </ScreenTitle>
         <div data-tour="period" className="flex flex-wrap items-center gap-2">
           <Button
             variant="ghost"

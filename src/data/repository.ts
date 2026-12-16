@@ -32,6 +32,7 @@ export interface LedgerRepository {
   putAccounts(accounts: Account[]): Promise<void>;
   /** Removes the account and every transaction that touches it; returns them so it can be undone. */
   removeAccount(id: Id): Promise<{ account: Account; transactions: Transaction[] } | undefined>;
+  putCategories(categories: Category[]): Promise<void>;
   putTransactions(transactions: Transaction[]): Promise<void>;
   removeTransaction(id: Id): Promise<Transaction | undefined>;
   exportSnapshot(): Promise<LedgerSnapshot>;

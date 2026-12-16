@@ -11,6 +11,7 @@ const PREFS = JSON.stringify({
   locale: 'en',
   theme: 'light',
   toursSeen: ['today', 'transactions', 'budget', 'reports', 'accounts', 'settings'],
+  newsSeen: '9999',
 });
 
 async function newDevice(browser: Browser, width = 1280, height = 800): Promise<Page> {

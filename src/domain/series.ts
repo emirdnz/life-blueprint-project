@@ -65,7 +65,8 @@ export function splitPlanned(
     return { done: { ...tx, status: 'done', date: tx.date > today ? today : tx.date } };
   return {
     done: { ...tx, id: makeId(), amount, status: 'done', date: today, series: undefined },
-    rest: { ...tx, amount: tx.amount - amount },
+    // The advances of a salary were counted with the part that came in.
+    rest: { ...tx, amount: tx.amount - amount, advance: undefined },
   };
 }
 

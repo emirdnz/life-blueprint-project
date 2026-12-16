@@ -130,11 +130,85 @@ export function parseAmount(raw: string): Minor | null {
   return sign * minor;
 }
 
-/** Plain text for an input field: 1240,5 (tr) or 1240.5 (en), no grouping. */
+/** 1240,5 in Turkish is 1240.5 in English: which sign groups the thousands and which one starts the cents. */
+const separatorsOf = (locale: string) =>
+  locale.startsWith('tr') ? { group: '.', decimal: ',' } : { group: ',', decimal: '.' };
+
+const groupDigits = (digits: string, separator: string) =>
+  digits.replace(/\B(?=(\d{3})+(?!\d))/g, separator);
+
+/** Text for an amount field: 1.240,5 (tr) or 1,240.5 (en). */
 export function amountToInput(amount: Minor, locale: string): string {
-  const value = (amount / 100)
+  const { group, decimal } = separatorsOf(locale);
+  const [whole = '0', cents = ''] = Math.abs(amount / 100)
     .toFixed(2)
-    .replace(/\.00$/, '')
-    .replace(/(\.\d)0$/, '$1');
-  return locale.startsWith('tr') ? value.replace('.', ',') : value;
+    .split('.');
+  const fraction = cents === '00' ? '' : decimal + cents.replace(/0$/, '');
+  return (amount < 0 ? '-' : '') + groupDigits(whole, group) + fraction;
+}
+
+export interface TypedAmount {
+  text: string;
+  /**
+   * The cents were started with the sign that groups thousands ("1.5" in Turkish). One more digit
+   * than cents can have says it was thousands after all: "1.500".
+   */
+  soft: boolean;
+}
+
+/** More digits than this would not fit a safe integer. */
+const MAX_DIGITS = 13;
+
+/**
+ * The text of an amount field after one change: the thousands are grouped as the digits come in, so
+ * 150000 reads 150.000. What is not a plain number yet ("3k", "2,5 bin") stays as typed.
+ */
+export function typeAmount(raw: string, before: TypedAmount, locale: string): TypedAmount {
+  const { group, decimal } = separatorsOf(locale);
+  // What this change put in: everything between the part that stayed at the start and at the end.
+  const old = before.text;
+  let start = 0;
+  while (start < Math.min(raw.length, old.length) && raw[start] === old[start]) start += 1;
+  let end = 0;
+  while (
+    end < Math.min(raw.length, old.length) - start &&
+    raw[raw.length - 1 - end] === old[old.length - 1 - end]
+  )
+    end += 1;
+  const added = raw.slice(start, raw.length - end);
+
+  if (added.length > 1) {
+    // Pasted or filled in at once: read it in either language's habits.
+    const amount = parseAmount(raw);
+    if (amount !== null) {
+      const plus = raw.trim().startsWith('+') ? '+' : '';
+      return { text: plus + amountToInput(amount, locale), soft: false };
+    }
+  }
+  if (!/^[+\-−]?[\d.,]*$/.test(raw)) return { text: raw, soft: false };
+
+  const sign = /^[+\-−]/.exec(raw)?.[0] ?? '';
+  let body = raw.slice(sign.length);
+  let { soft } = before;
+  if (added === decimal) soft = false;
+  else if (added === group && end === 0 && body.length > 1 && !body.includes(decimal)) {
+    body = body.slice(0, -1) + decimal;
+    soft = true;
+  }
+  const at = body.indexOf(decimal);
+  const digits = (text: string) => text.replace(/\D/g, '');
+  let whole = digits(at < 0 ? body : body.slice(0, at));
+  let cents = at < 0 ? undefined : digits(body.slice(at + 1));
+  if (cents !== undefined && cents.length > 2) {
+    if (soft) {
+      whole += cents;
+      cents = undefined;
+    } else cents = cents.slice(0, 2);
+  }
+  whole = whole.replace(/^0+(?=\d)/, '').slice(0, MAX_DIGITS);
+  if (!whole && cents === undefined) return { text: sign, soft: false };
+  return {
+    text: sign + groupDigits(whole || '0', group) + (cents === undefined ? '' : decimal + cents),
+    soft: soft && cents !== undefined,
+  };
 }

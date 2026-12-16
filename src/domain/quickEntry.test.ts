@@ -176,4 +176,18 @@ describe('parseQuickEntry', () => {
   it('returns no amount when there is none', () => {
     expect(parse('market').amount).toBeNull();
   });
+
+  it('tells the kinds of income apart', () => {
+    expect(parse('avans 5000')).toMatchObject({ kind: 'income', categoryId: 'cat-advance' });
+    expect(parse('mesai 1500')).toMatchObject({ kind: 'income', categoryId: 'cat-overtime' });
+    expect(parse('ikramiye 10 bin')).toMatchObject({ categoryId: 'cat-bonus' });
+    expect(parse('iade 350')).toMatchObject({ kind: 'income', categoryId: 'cat-refund' });
+    expect(parse('ek iş 4000')).toMatchObject({ categoryId: 'cat-side-income' });
+    // A present is bought, unless the amount says it came in.
+    expect(parse('hediye 500')).toMatchObject({ kind: 'expense', categoryId: 'cat-gifts' });
+    expect(parse('hediye +500')).toMatchObject({
+      kind: 'income',
+      categoryId: 'cat-gift-income',
+    });
+  });
 });

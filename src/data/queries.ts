@@ -1,11 +1,14 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMemo } from 'react';
+import { settleAdvances, toStored } from '@/domain/advances';
 import { accountBalances } from '@/domain/balances';
-import { seedCategories } from '@/domain/categories';
+import { OWN_CATEGORY_ICON, seedCategories } from '@/domain/categories';
 import { todayIso } from '@/domain/dates';
 import type {
   Account,
   AccountKind,
+  Category,
+  CategoryKind,
   Id,
   LedgerMeta,
   LedgerSnapshot,
@@ -56,7 +59,8 @@ export function useLedger() {
       accounts,
       activeAccounts: accounts.filter((a) => !a.archived),
       categories,
-      transactions,
+      // A planned salary shows what is still to come, after the advances already taken.
+      transactions: settleAdvances(transactions, categories, today),
       budgets: meta?.budgets ?? [],
       goals: meta?.goals ?? [],
       salary: meta?.salary,
@@ -114,7 +118,7 @@ export function useLedgerActions() {
 
     return {
       async saveTransaction(transaction: Transaction) {
-        const stamped = { ...transaction, updatedAt: now() };
+        const stamped = { ...toStored(transaction), updatedAt: now() };
         patch((d) => ({
           ...d,
           transactions: [...d.transactions.filter((t) => t.id !== stamped.id), stamped],
@@ -124,7 +128,7 @@ export function useLedgerActions() {
       },
       async saveTransactions(transactions: Transaction[]) {
         const stamp = now();
-        const stamped = transactions.map((t) => ({ ...t, updatedAt: stamp }));
+        const stamped = transactions.map((t) => ({ ...toStored(t), updatedAt: stamp }));
         const ids = new Set(stamped.map((t) => t.id));
         patch((d) => ({
           ...d,
@@ -156,6 +160,25 @@ export function useLedgerActions() {
         const removed = await repo.removeTransaction(transactionId);
         await refresh();
         return removed;
+      },
+      /** A category of the person's own, after the ones they already have. */
+      async addCategory(kind: CategoryKind, name: string): Promise<Category> {
+        const category: Category = {
+          id: newId(),
+          kind,
+          name,
+          icon: OWN_CATEGORY_ICON,
+          // Orders below this belong to the built-in ones.
+          order: 1000 + Math.floor(Date.now() / 1000),
+          archived: false,
+        };
+        await repo.putCategories([category]);
+        await refresh();
+        return category;
+      },
+      async saveCategory(category: Category) {
+        await repo.putCategories([category]);
+        await refresh();
       },
       async saveAccount(account: Account) {
         await repo.putAccounts([{ ...account, updatedAt: now() }]);
