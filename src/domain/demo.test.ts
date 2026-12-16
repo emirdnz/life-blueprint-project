@@ -33,8 +33,8 @@ describe('demo ledger', () => {
         expect(balances.get('acc-card'), `${locale} ${day} card`).toBeLessThanOrEqual(0);
         const answer = safeToSpend(ledger.accounts, ledger.transactions, ledger.categories, day);
         expect(answer.available, `${locale} ${day} available`).toBeGreaterThan(0);
-        expect(answer.daily, `${locale} ${day} daily`).toBeGreaterThanOrEqual(150 * unit);
-        expect(answer.daily, `${locale} ${day} daily`).toBeLessThanOrEqual(3500 * unit);
+        expect(answer.daily, `${locale} ${day} daily`).toBeGreaterThanOrEqual(100 * unit);
+        expect(answer.daily, `${locale} ${day} daily`).toBeLessThanOrEqual(4000 * unit);
       }
     }
   });

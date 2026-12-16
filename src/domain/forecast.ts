@@ -2,12 +2,65 @@ import { accountBalances, sumBalances } from './balances';
 import { addDaysIso, daysBetween, monthEnd } from './dates';
 import type { Account, Category, Id, IsoDate, Minor, Transaction } from './types';
 
-/** Savings and archived accounts are not money you spend day to day. */
+/**
+ * The money you spend day to day: cash and bank. Savings put money aside; cards, loans and people
+ * are debts — a card's debt leaves the pocket on its due day, not the day of the purchase.
+ */
 export const isSpendable = (account: Account): boolean =>
-  !account.archived &&
-  account.kind !== 'savings' &&
-  account.kind !== 'loan' &&
-  account.kind !== 'person';
+  !account.archived && (account.kind === 'cash' || account.kind === 'bank');
+
+/** The next day a card's statement is due: this month if the day is still ahead, else next month. */
+export function nextDueDate(dueDay: number, today: IsoDate): IsoDate {
+  const [y, m, d] = today.split('-').map(Number) as [number, number, number];
+  // Day 31 in a 30-day month is its last day.
+  const dayIn = (year: number, month: number) =>
+    Math.min(dueDay, new Date(year, month, 0).getDate());
+  const on = (year: number, month: number) =>
+    `${year}-${String(month).padStart(2, '0')}-${String(dayIn(year, month)).padStart(2, '0')}`;
+  if (d <= dayIn(y, m)) return on(y, m);
+  return m === 12 ? on(y + 1, 1) : on(y, m + 1);
+}
+
+/**
+ * A card's current debt, as an expected payment on its due day (the month's end when none is set),
+ * from the first bank or cash account. Not stored: when the person plans the payment themselves,
+ * theirs is used instead.
+ */
+export function cardPayments(
+  accounts: readonly Account[],
+  transactions: readonly Transaction[],
+  today: IsoDate,
+): Transaction[] {
+  const from =
+    accounts.find((a) => isSpendable(a) && a.kind === 'bank') ?? accounts.find(isSpendable);
+  if (!from) return [];
+  const balances = accountBalances(accounts, transactions, today);
+  const planned = new Set(
+    transactions
+      .filter((tx) => tx.status === 'planned' && tx.kind === 'transfer')
+      .map((tx) => tx.toAccountId),
+  );
+  return accounts
+    .filter((a) => a.kind === 'card' && !a.archived && !planned.has(a.id))
+    .flatMap((card) => {
+      const owed = -(balances.get(card.id) ?? 0);
+      if (owed <= 0) return [];
+      return [
+        {
+          id: `card-due-${card.id}`,
+          kind: 'transfer',
+          amount: owed,
+          accountId: from.id,
+          toAccountId: card.id,
+          date: card.dueDay ? nextDueDate(card.dueDay, today) : monthEnd(today),
+          status: 'planned',
+          note: card.name,
+          createdAt: card.updatedAt,
+          updatedAt: card.updatedAt,
+        } satisfies Transaction,
+      ];
+    });
+}
 
 /** A planned item whose day has passed is still expected — it counts as due today. */
 export const effectiveDate = (tx: Transaction, today: IsoDate): IsoDate =>
@@ -32,10 +85,11 @@ export interface ProjectionPoint {
 /** Day-by-day spendable balance for the next `days` days, today included. */
 export function project(
   accounts: readonly Account[],
-  transactions: readonly Transaction[],
+  stored: readonly Transaction[],
   today: IsoDate,
   days: number,
 ): ProjectionPoint[] {
+  const transactions = [...stored, ...cardPayments(accounts, stored, today)];
   const spendable = new Set(accounts.filter(isSpendable).map((a) => a.id));
   let balance = sumBalances(accounts, accountBalances(accounts, transactions, today), isSpendable);
   const byDay = new Map<IsoDate, Transaction[]>();
@@ -85,10 +139,11 @@ export interface SafeToSpend {
  */
 export function safeToSpend(
   accounts: readonly Account[],
-  transactions: readonly Transaction[],
+  stored: readonly Transaction[],
   categories: readonly Category[],
   today: IsoDate,
 ): SafeToSpend {
+  const transactions = [...stored, ...cardPayments(accounts, stored, today)];
   const spendableIds = new Set(accounts.filter(isSpendable).map((a) => a.id));
   const spendable = sumBalances(
     accounts,

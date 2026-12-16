@@ -10,6 +10,7 @@ const account = z.object({
   name: z.string().trim().min(1).max(80),
   kind: z.enum(['cash', 'bank', 'card', 'savings', 'loan', 'person']),
   openingBalance: minor,
+  dueDay: z.number().int().min(1).max(31).optional(),
   order: z.number().int(),
   archived: z.boolean(),
   createdAt: z.string(),

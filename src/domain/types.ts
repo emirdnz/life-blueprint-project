@@ -22,6 +22,8 @@ export interface Account {
   kind: AccountKind;
   /** Balance on the day the account was added to the ledger. */
   openingBalance: Minor;
+  /** Cards only: the day of the month the statement must be paid (1–31). */
+  dueDay?: number;
   order: number;
   archived: boolean;
   createdAt: string;

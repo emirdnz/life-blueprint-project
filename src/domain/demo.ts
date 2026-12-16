@@ -104,7 +104,8 @@ const LOAN = 'acc-loan';
 const PERSON = 'acc-person';
 const HOLIDAY = 'demo-goal-holiday';
 const LAPTOP = 'demo-goal-laptop';
-const SPENDABLE = new Set<Id>([CASH, BANK, CARD]);
+// Matches isSpendable in forecast.ts: the card's debt leaves the bank on its due day.
+const SPENDABLE = new Set<Id>([CASH, BANK]);
 
 function random(seed: number) {
   let a = seed >>> 0;

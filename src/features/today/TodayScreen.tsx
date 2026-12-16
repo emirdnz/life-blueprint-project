@@ -6,7 +6,7 @@ import { useLedger, type LedgerView } from '@/data/queries';
 import { periodSummary, sumBalances } from '@/domain/balances';
 import { addDaysIso, monthEnd, monthStart } from '@/domain/dates';
 import { effectiveDate, project, safeToSpend } from '@/domain/forecast';
-import type { Transaction } from '@/domain/types';
+import type { Account, Transaction } from '@/domain/types';
 import { KIND_ICONS } from '@/ui/accountIcons';
 import { Amount } from '@/ui/Amount';
 import { cn } from '@/ui/cn';
@@ -24,6 +24,8 @@ const amountTag = { a: <span className="amount font-medium text-ink" /> };
 const card = 'rounded-2xl border border-rule bg-surface';
 /** How many lines each card at the bottom shows. */
 const ROWS = 5;
+/** Debts live on Borçlarım: cards, loans and people. Everything else is the wallet. */
+const isDebt = (a: Account) => a.kind === 'card' || a.kind === 'loan' || a.kind === 'person';
 
 /**
  * The dashboard: one glance answers "how much can I spend today, what is coming, where is my money".
@@ -45,7 +47,11 @@ export function TodayScreen() {
       answer: safeToSpend(accounts, transactions, categories, today),
       points: project(accounts, transactions, today, 30),
       month: periodSummary(transactions, monthStart(today), monthEnd(today), accounts),
-      worth: sumBalances(accounts, view.balances),
+      mine: sumBalances(accounts, view.balances, (a) => !a.archived && !isDebt(a)),
+      // What you owe, without a minus sign — the same total as Borçlarım.
+      owe: -accounts
+        .filter((a) => !a.archived && isDebt(a))
+        .reduce((sum, a) => sum + Math.min(0, view.balances.get(a.id) ?? 0), 0),
       upcoming: transactions
         .filter((tx) => tx.status === 'planned' && effectiveDate(tx, today) <= horizon)
         .sort((a, b) => a.date.localeCompare(b.date)),
@@ -57,7 +63,23 @@ export function TodayScreen() {
   }, [view]);
 
   if (!view || !numbers) return null;
-  const { answer, points, month, worth, upcoming, recent } = numbers;
+  const { answer, points, month, mine, owe, upcoming, recent } = numbers;
+  const moneyTags = {
+    spendable: money(answer.spendable),
+    committed: money(answer.committed),
+  };
+  const salaryLine = answer.nextIncome && (
+    <p className="mt-1.5 text-sm leading-relaxed text-ink-3">
+      <Trans
+        i18nKey="today.salaryComing"
+        values={{
+          amount: money(answer.nextIncome.amount),
+          date: shortDate(answer.nextIncome.date, locale),
+        }}
+        components={amountTag}
+      />
+    </p>
+  );
   // Without a payday the money is shared over the days left in the month, today included.
   const countdown = answer.nextIncome
     ? t('today.salaryIn', { count: answer.days })
@@ -109,30 +131,32 @@ export function TodayScreen() {
                 <p className="mt-3 text-sm leading-relaxed text-ink-3">
                   <Trans
                     i18nKey={answer.committed > 0 ? 'today.explain' : 'today.explainNone'}
-                    values={{
-                      spendable: money(answer.spendable),
-                      committed: money(answer.committed),
-                    }}
+                    values={moneyTags}
                     components={amountTag}
                   />
                 </p>
+                {salaryLine}
               </>
             ) : (
               <>
+                {/* A calm sentence, not an alarm: the number is red, the words say what to do. */}
                 <h1
                   id="hero-question"
-                  className="font-display text-[1.9rem] leading-tight font-medium text-loss"
+                  className="font-display text-[1.6rem] leading-tight font-medium text-ink"
                 >
                   <Trans
                     i18nKey="today.shortfall"
                     values={{ amount: money(-answer.available) }}
-                    components={{ a: <span className="amount" /> }}
+                    components={{ a: <span className="amount text-loss" /> }}
                   />
                 </h1>
-                <p className="mt-2 text-sm text-ink-3">{t('today.shortfallHint')}</p>
+                <p className="mt-2 text-sm leading-relaxed text-ink-3">
+                  <Trans i18nKey="today.shortfallHint" values={moneyTags} components={amountTag} />
+                </p>
+                {salaryLine}
               </>
             )}
-            <dl className="mt-auto grid grid-cols-3 gap-3 border-t border-rule pt-4 max-md:mt-5 md:max-lg:mt-5">
+            <dl className="mt-auto grid grid-cols-2 gap-3 border-t border-rule pt-4 max-md:mt-5 md:max-lg:mt-5">
               <Stat label={t('today.monthIn')}>
                 <Amount
                   value={month.income}
@@ -147,12 +171,15 @@ export function TodayScreen() {
                   compact={month.expense + month.debt >= 10_000_000}
                 />
               </Stat>
-              <Stat label={t('today.worth')}>
+              <Stat label={t('today.mine')}>
                 <Amount
-                  value={worth}
-                  tone={worth < 0 ? 'loss' : 'plain'}
-                  compact={Math.abs(worth) >= 10_000_000}
+                  value={mine}
+                  tone={mine < 0 ? 'loss' : 'plain'}
+                  compact={Math.abs(mine) >= 10_000_000}
                 />
+              </Stat>
+              <Stat label={t('today.owe')}>
+                <Amount value={owe} tone="plain" compact={owe >= 10_000_000} />
               </Stat>
             </dl>
           </section>
@@ -207,7 +234,7 @@ export function TodayScreen() {
             aside={(tx) => nearDate(tx.date, view.today, locale)}
             view={view}
           />
-          <AccountsCard view={view} className="md:col-span-2 xl:col-span-1" />
+          <AccountsCard view={view} owe={owe} className="md:col-span-2 xl:col-span-1" />
         </div>
       </TransactionDnd>
     </div>
@@ -306,9 +333,18 @@ function ListCard({
   );
 }
 
-function AccountsCard({ view, className }: { view: LedgerView; className?: string }) {
+/** The wallet only; debts get one line that leads to Borçlarım. */
+function AccountsCard({
+  view,
+  owe,
+  className,
+}: {
+  view: LedgerView;
+  owe: number;
+  className?: string;
+}) {
   const { t } = useTranslation();
-  const accounts = view.accounts.filter((a) => !a.archived);
+  const accounts = view.accounts.filter((a) => !a.archived && !isDebt(a));
   return (
     <ListCard
       title={t('today.accountsCard')}
@@ -329,19 +365,22 @@ function AccountsCard({ view, className }: { view: LedgerView; className?: strin
               <span className="min-w-0 flex-1 truncate font-medium">{a.name}</span>
               <Amount
                 value={balance}
-                tone={
-                  balance < 0
-                    ? a.kind === 'card' || a.kind === 'loan' || a.kind === 'person'
-                      ? 'spend'
-                      : 'loss'
-                    : 'plain'
-                }
+                tone={balance < 0 ? 'loss' : 'plain'}
                 className="font-medium"
               />
             </li>
           );
         })}
       </ul>
+      {owe > 0 && (
+        <Link
+          to="/debts"
+          className="mt-1 flex h-10 items-center justify-between gap-2.5 border-t border-rule text-sm text-ink-2 hover:text-ink"
+        >
+          <span>{t('today.debtsLink')}</span>
+          <Amount value={owe} tone="plain" className="font-medium" />
+        </Link>
+      )}
     </ListCard>
   );
 }

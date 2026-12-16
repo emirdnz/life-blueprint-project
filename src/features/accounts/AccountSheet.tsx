@@ -43,6 +43,8 @@ export function AccountSheet({
     account ? amountToInput(account.openingBalance, i18n.language) : '',
   );
   const [archived, setArchived] = useState(account?.archived ?? false);
+  const [dueDay, setDueDay] = useState(account?.dueDay ? String(account.dueDay) : '');
+  const dueDayValue = Number.parseInt(dueDay, 10);
   const [touched, setTouched] = useState(false);
   // The instalments still to pay on an existing loan; editing the plan rebuilds them.
   const planned = account
@@ -108,6 +110,7 @@ export function AccountSheet({
       name: name.trim(),
       kind,
       openingBalance: openingValue,
+      ...(kind === 'card' && dueDayValue >= 1 && dueDayValue <= 31 && { dueDay: dueDayValue }),
       order: account?.order ?? nextOrder,
       archived,
       createdAt: account?.createdAt ?? stamp,
@@ -261,6 +264,20 @@ export function AccountSheet({
               </p>
             )}
           </fieldset>
+        )}
+        {kind === 'card' && (
+          <Field label={t('accounts.dueDay')} hint={t('accounts.dueDayHint')}>
+            {(id) => (
+              <Input
+                id={id}
+                inputMode="numeric"
+                className="w-24"
+                value={dueDay}
+                placeholder="15"
+                onChange={(e) => setDueDay(e.target.value.replace(/\D/g, '').slice(0, 2))}
+              />
+            )}
+          </Field>
         )}
         <Field
           label={t('accounts.opening')}

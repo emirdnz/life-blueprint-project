@@ -57,6 +57,9 @@ instalments, and money a friend owes you is kept apart from your own.
 The menu follows the questions a working person asks. **Wallet** holds cash, bank and savings;
 **Debts** holds cards, loans and people, with what you owe written without a minus sign, and a loan's
 instalments can be corrected later (amount, how many are left, the date, the paying account).
+**Today** counts only cash and bank as money to spend: a card's debt leaves the bank on the card's
+due day (or the month's end), so a card bill does not make today look short. Below it sit two plain
+numbers, **My money** and **I owe**, instead of a single net worth.
 **My pay** works out what the month has earned — monthly, daily or hourly pay, overtime, unpaid leave —
 next to the pay and advances already received; **Work and leave** is a month calendar for hours,
 overtime and days off. **Journal** keeps daily notes and plans for life and career.
