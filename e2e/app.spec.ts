@@ -46,18 +46,25 @@ async function openDemo(
   await page.getByLabel('Password').fill('demo');
   await page.getByRole('button', { name: 'Sign in' }).click();
   // The sign-in page itself shows a preview of Today: wait for the app's own navigation instead.
-  await expect(page.getByRole('link', { name: 'Budget' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Activity' })).toBeVisible();
 }
 
 /** Opens a screen of the signed-in app and waits until it is drawn with its own fonts. */
 async function visit(page: Page, path: string) {
   await page.goto(path);
-  await expect(page.getByRole('link', { name: 'Budget' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Activity' })).toBeVisible();
   await expect(page.locator('main h1').first()).toBeVisible();
   await page.evaluate(async () => {
     await document.fonts.ready;
   });
 }
+
+/** Presses Undo on one message; stacked messages slide under the pointer, so the click is sent to it. */
+const undo = (page: Page, message: string | RegExp) =>
+  page
+    .locator('[data-sonner-toast]', { hasText: message })
+    .getByRole('button', { name: 'Undo' })
+    .dispatchEvent('click');
 
 const middle = async (target: Locator) => {
   const box = await target.boundingBox();
@@ -171,6 +178,76 @@ test('a card debt is typed without a minus, with its thousands grouped', async (
   await expect(page.getByRole('button', { name: /^Second card.*−\$1,500$/ })).toBeVisible();
 });
 
+test('a card payment is put off with interest, then paid, and the debt is gone', async ({
+  page,
+}) => {
+  await openDemo(page);
+  await visit(page, '/debts');
+  await page.getByRole('button', { name: 'Add account' }).click();
+  const form = page.getByRole('dialog', { name: 'New account' });
+  await form.getByLabel('Name').fill('Late card');
+  await form.getByLabel('What you owe now').fill('1400');
+  await form.getByRole('button', { name: 'Save' }).click();
+  await expect(form).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Postpone: Late card' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Postpone the payment' });
+  await sheet.getByLabel('Interest').fill('140');
+  await expect(sheet.getByText(/You will pay .*1,540 on/)).toBeVisible();
+  await sheet.getByRole('button', { name: 'Postpone' }).click();
+  await expect(page.getByText(/postponed to/)).toBeVisible();
+
+  await page.getByRole('button', { name: 'Pay: Late card' }).click();
+  const pay = page.getByRole('dialog', { name: 'Edit entry' });
+  await expect(pay.getByLabel('Amount')).toHaveValue('1,540');
+  await pay.getByRole('button', { name: 'Save' }).click();
+  await expect(pay).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^Late card.*\$0$/ })).toBeVisible();
+});
+
+test('a card debt in instalments is paid one at a time, and each payment can be undone', async ({
+  page,
+}) => {
+  await openDemo(page);
+  await visit(page, '/debts');
+  await page.getByRole('button', { name: 'Add account' }).click();
+  const form = page.getByRole('dialog', { name: 'New account' });
+  await form.getByLabel('Name').fill('Split card');
+  await form.getByLabel('What you owe now').fill('600');
+  await form.getByRole('switch').click();
+  await form.getByLabel('Payments left').fill('6');
+  // Without a monthly amount the debt is divided.
+  await expect(form.getByText(/^6 × \$100.* = \$600/)).toBeVisible();
+  await form.getByRole('button', { name: 'Save' }).click();
+  await expect(form).toHaveCount(0);
+  const row = page.locator('main li').filter({ hasText: 'Split card' });
+  await expect(row).toContainText('6 payments left');
+
+  // Paying is the next instalment happening, not a second payment beside it.
+  await page.getByRole('button', { name: 'Pay: Split card' }).click();
+  const pay = page.getByRole('dialog', { name: 'Edit entry' });
+  await expect(pay.getByLabel('Amount')).toHaveValue('100');
+  await pay.getByRole('button', { name: 'Save' }).click();
+  await expect(row).toContainText('5 payments left');
+  await expect(row).toContainText('−$500');
+  await undo(page, /^Saved: /);
+  await expect(row).toContainText('6 payments left');
+  await expect(row).toContainText('−$600');
+});
+
+test('a deleted journal note comes back with Undo', async ({ page }) => {
+  await openDemo(page);
+  await visit(page, '/journal');
+  await page.getByPlaceholder('What happened today?').fill('First day at the new job');
+  await page.locator('main form button[type=submit]').click();
+  const note = page.locator('main li li', { hasText: 'First day at the new job' });
+  await expect(note).toBeVisible();
+  await note.getByRole('button', { name: 'Delete' }).click();
+  await expect(note).toHaveCount(0);
+  await undo(page, 'Note deleted');
+  await expect(note).toBeVisible();
+});
+
 test('“What is new” shows once to someone who used the app before', async ({ page }) => {
   await openDemo(page);
   await page.evaluate(() => {
@@ -198,7 +275,7 @@ test.describe('on a desktop', () => {
     await page.getByLabel('Quick entry').press('Enter');
     await expect(page.getByText(/^Saved: kiwi/i)).toBeVisible();
     await expect(page.locator('main').getByText(/^kiwi$/i)).toBeVisible();
-    await page.getByRole('button', { name: 'Undo' }).click();
+    await page.getByRole('button', { name: 'Undo' }).dispatchEvent('click');
     await expect(page.locator('main').getByText(/^kiwi$/i)).toHaveCount(0);
   });
 
@@ -252,7 +329,7 @@ test.describe('on a desktop', () => {
     await dialog.getByRole('button', { name: 'Save' }).click();
     await expect(page.getByText(/^\$20 moved: Groceries/)).toBeVisible();
     await expect(limit).toHaveAttribute('aria-valuemax', String(before - 2000));
-    await page.getByRole('button', { name: 'Undo' }).click();
+    await page.getByRole('button', { name: 'Undo' }).dispatchEvent('click');
     await expect(limit).toHaveAttribute('aria-valuemax', String(before));
   });
 

@@ -11,6 +11,7 @@ import {
   EyeOff,
   House,
   LogOut,
+  Menu,
   Plus,
   Settings,
   Wallet,
@@ -21,6 +22,7 @@ import { NavLink, Outlet, useLocation } from 'react-router';
 import { setPreferences, usePreferences } from '@/app/preferences';
 import { useSession } from '@/data/session';
 import { cn } from '@/ui/cn';
+import { Sheet } from '@/ui/Sheet';
 import { usePhone } from '@/ui/useMediaQuery';
 import { News } from '../help/HelpSheet';
 import { useEditor } from '../transactions/editorContext';
@@ -28,8 +30,8 @@ import { CommandPalette } from './CommandPalette';
 import { SyncBadge } from './SyncStatus';
 import { preloadScreens } from '@/app/screens';
 
-/** The four places of the phone tab bar; every other screen is in the command palette. */
-const PHONE_TABS: ReadonlySet<string> = new Set(['/', '/transactions', '/budget', '/reports']);
+/** The places used every day sit in the phone's tab bar; every other screen is one tap away in Menu. */
+const PHONE_TABS: ReadonlySet<string> = new Set(['/', '/transactions', '/wallet']);
 
 const NAV = [
   { to: '/', icon: House, label: 'nav.today' },
@@ -51,6 +53,7 @@ export function AppShell() {
   const { ledgerId, signOut } = useSession();
   const { openQuick } = useEditor();
   const [palette, setPalette] = useState(false);
+  const [menu, setMenu] = useState(false);
   const { pathname } = useLocation();
 
   useEffect(() => {
@@ -80,8 +83,8 @@ export function AppShell() {
   }, [openQuick]);
 
   const HideIcon = prefs.hideAmounts ? EyeOff : Eye;
-  /** The phone tab bar keeps four places around the add button; wallet, debts and settings sit in the top bar. */
-  const TABS = NAV.filter((item) => PHONE_TABS.has(item.to));
+  const tabs = NAV.filter((item) => PHONE_TABS.has(item.to));
+  const inMenu = NAV.filter((item) => !PHONE_TABS.has(item.to));
   const hideLabel = prefs.hideAmounts ? t('common.show') : t('common.hide');
   const demoBadge = ledgerId === 'demo' && (
     <span className="rounded-full bg-pen-soft px-2 py-0.5 text-xs font-medium text-pen">Demo</span>
@@ -171,38 +174,6 @@ export function AppShell() {
             >
               <CommandIcon className="size-5" />
             </button>
-            {(
-              [
-                { to: '/wallet', icon: Wallet, label: 'nav.wallet' },
-                { to: '/debts', icon: CreditCard, label: 'nav.debts' },
-              ] as const
-            ).map(({ to, icon: Icon, label }) => (
-              <NavLink
-                key={to}
-                to={to}
-                aria-label={t(label)}
-                className={({ isActive }) =>
-                  cn(
-                    'grid size-10 place-items-center rounded-xl',
-                    isActive ? 'text-pen' : 'text-ink-2',
-                  )
-                }
-              >
-                <Icon className="size-5" />
-              </NavLink>
-            ))}
-            <NavLink
-              to="/settings"
-              aria-label={t('nav.settings')}
-              className={({ isActive }) =>
-                cn(
-                  'grid size-10 place-items-center rounded-xl',
-                  isActive ? 'text-pen' : 'text-ink-2',
-                )
-              }
-            >
-              <Settings className="size-5" />
-            </NavLink>
           </span>
         </header>
       )}
@@ -218,7 +189,7 @@ export function AppShell() {
           aria-label={t('nav.menu')}
           className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-rule bg-paper/95 px-2 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] backdrop-blur"
         >
-          {TABS.slice(0, 2).map((item) => (
+          {tabs.slice(0, 2).map((item) => (
             <TabLink key={item.to} {...item} />
           ))}
           <button
@@ -230,10 +201,46 @@ export function AppShell() {
           >
             <Plus className="size-6" strokeWidth={2.25} />
           </button>
-          {TABS.slice(2).map((item) => (
+          {tabs.slice(2).map((item) => (
             <TabLink key={item.to} {...item} />
           ))}
+          <button
+            type="button"
+            aria-haspopup="dialog"
+            aria-expanded={menu}
+            onClick={() => setMenu(true)}
+            className={tabClass(menu || inMenu.some((item) => item.to === pathname))}
+          >
+            <Menu className="size-[1.35rem]" strokeWidth={1.75} />
+            {t('nav.menu')}
+          </button>
         </nav>
+      )}
+      {phone && (
+        <Sheet open={menu} onOpenChange={setMenu} title={t('nav.menu')}>
+          <ul className="grid grid-cols-2 gap-2">
+            {inMenu.map(({ to, icon: Icon, label }) => (
+              <li key={to}>
+                <NavLink
+                  to={to}
+                  onClick={() => setMenu(false)}
+                  className={({ isActive }) =>
+                    cn(menuClass, isActive ? 'bg-pen-soft text-pen' : 'bg-sunken text-ink')
+                  }
+                >
+                  <Icon className="size-5 shrink-0" strokeWidth={1.75} />
+                  {t(label)}
+                </NavLink>
+              </li>
+            ))}
+            <li>
+              <button type="button" onClick={signOut} className={cn(menuClass, 'text-ink-2')}>
+                <LogOut className="size-5 shrink-0" strokeWidth={1.75} />
+                {t('settings.signOut')}
+              </button>
+            </li>
+          </ul>
+        </Sheet>
       )}
 
       <CommandPalette open={palette} onOpenChange={setPalette} />
@@ -242,19 +249,18 @@ export function AppShell() {
   );
 }
 
+const menuClass =
+  'flex h-14 w-full items-center gap-3 rounded-xl px-4 text-left text-[0.9375rem] font-medium';
+const tabClass = (active: boolean) =>
+  cn(
+    'flex flex-col items-center gap-0.5 rounded-xl py-1.5 text-[0.6875rem] font-medium',
+    active ? 'text-pen' : 'text-ink-3',
+  );
+
 function TabLink({ to, icon: Icon, label }: (typeof NAV)[number]) {
   const { t } = useTranslation();
   return (
-    <NavLink
-      to={to}
-      end={to === '/'}
-      className={({ isActive }) =>
-        cn(
-          'flex flex-col items-center gap-0.5 rounded-xl py-1.5 text-[0.6875rem] font-medium',
-          isActive ? 'text-pen' : 'text-ink-3',
-        )
-      }
-    >
+    <NavLink to={to} end={to === '/'} className={({ isActive }) => tabClass(isActive)}>
       <Icon className="size-[1.35rem]" strokeWidth={1.75} />
       {t(label)}
     </NavLink>

@@ -1,4 +1,5 @@
 import { isDebtPayment } from './balances';
+import { interestOf } from './postpone';
 import { addDaysIso, addMonthsIso, daysBetween, monthEnd, monthStart } from './dates';
 import { previousRange, type DateRange } from './period';
 import type { Account, Id, IsoDate, Minor, Transaction } from './types';
@@ -24,7 +25,7 @@ export interface Bucket {
 }
 
 export interface CategoryShare {
-  /** A category id, or `debt` for loan instalments. */
+  /** A category id, `debt` for loan instalments, or `interest` for postponed payments. */
   id: Id;
   amount: Minor;
   previous: Minor;
@@ -86,6 +87,7 @@ function classify(accounts: readonly Account[]) {
       !savings.has(tx.toAccountId)
     )
       flow.saved -= tx.amount;
+    if (tx.kind === 'transfer' && !isDebtPayment(tx, loans)) flow.expense += interestOf(tx);
   };
 }
 
@@ -152,7 +154,7 @@ export function buildReport(
   }));
   const monthBucket = new Map(buckets.map((bucket, index) => [bucket.start.slice(0, 7), index]));
   const bucketOf = (date: IsoDate) =>
-    buckets[dailyBuckets ? daysBetween(from, date) : monthBucket.get(date.slice(0, 7)) ?? -1];
+    buckets[dailyBuckets ? daysBetween(from, date) : (monthBucket.get(date.slice(0, 7)) ?? -1)];
 
   let plannedIn = 0;
   let plannedOut = 0;
@@ -162,9 +164,12 @@ export function buildReport(
   for (const tx of transactions) {
     const debt = isDebtPayment(tx, loans);
     const outflow = tx.kind === 'expense' || debt;
+    // A card or a person paid late: the payment only moves money, its interest is spent.
+    const interest = tx.kind === 'transfer' && !debt ? interestOf(tx) : 0;
     if (tx.status === 'done' && reachesBack && tx.date >= prevFrom && tx.date <= prevUntil) {
       add(tx, previous);
       if (outflow) share(debt ? 'debt' : (tx.categoryId ?? 'other')).previous += tx.amount;
+      if (interest) share('interest').previous += interest;
     }
     if (tx.date < from || tx.date > to) continue;
     const bucket = bucketOf(tx.date);
@@ -176,12 +181,21 @@ export function buildReport(
       } else if (outflow) {
         plannedOut += tx.amount;
         if (bucket) bucket.plannedOut += tx.amount;
+      } else if (interest) {
+        plannedOut += interest;
+        if (bucket) bucket.plannedOut += interest;
       }
       continue;
     }
     count += 1;
     add(tx, flow);
     if (tx.kind === 'income' && bucket) bucket.income += tx.amount;
+    if (interest) {
+      if (bucket) bucket.out += interest;
+      const entry = share('interest');
+      entry.amount += interest;
+      entry.count += 1;
+    }
     if (outflow) {
       if (bucket) bucket.out += tx.amount;
       const entry = share(debt ? 'debt' : (tx.categoryId ?? 'other'));

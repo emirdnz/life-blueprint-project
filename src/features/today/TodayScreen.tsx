@@ -11,7 +11,7 @@ import { KIND_ICONS } from '@/ui/accountIcons';
 import { Amount } from '@/ui/Amount';
 import { cn } from '@/ui/cn';
 import { longDate, nearDate, shortDate, useIntlLocale, useMoney } from '@/ui/format';
-import { usePhone } from '@/ui/useMediaQuery';
+import { useMediaQuery, usePhone } from '@/ui/useMediaQuery';
 import { useEditor } from '../transactions/editorContext';
 import { QuickEntry } from '../transactions/QuickEntry';
 import { TransactionDnd } from '../transactions/TransactionDnd';
@@ -22,8 +22,12 @@ import { Ribbon } from './Ribbon';
 
 const amountTag = { a: <span className="amount font-medium text-ink" /> };
 const card = 'rounded-2xl border border-rule bg-surface';
-/** How many lines each card at the bottom shows. */
-const ROWS = 5;
+/** How many lines each card at the bottom shows; fewer in a low window, so the page still fits it. */
+function useRows(): number {
+  const low = useMediaQuery('(min-width: 1024px) and (max-height: 760px)');
+  const lower = useMediaQuery('(min-width: 1024px) and (max-height: 680px)');
+  return lower ? 3 : low ? 4 : 5;
+}
 /** Debts live on Borçlarım: cards, loans and people. Everything else is the wallet. */
 const isDebt = (a: Account) => a.kind === 'card' || a.kind === 'loan' || a.kind === 'person';
 
@@ -35,6 +39,7 @@ export function TodayScreen() {
   const { t } = useTranslation();
   const { view } = useLedger();
   const phone = usePhone();
+  const rows = useRows();
   const locale = useIntlLocale();
   const money = useMoney();
   const { openNew } = useEditor();
@@ -58,9 +63,9 @@ export function TodayScreen() {
       recent: transactions
         .filter((tx) => tx.status === 'done' && tx.date <= today)
         .sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt))
-        .slice(0, ROWS),
+        .slice(0, rows),
     };
-  }, [view]);
+  }, [view, rows]);
 
   if (!view || !numbers) return null;
   const { answer, points, month, mine, owe, upcoming, recent } = numbers;
@@ -69,7 +74,7 @@ export function TodayScreen() {
     committed: money(answer.committed),
   };
   const salaryLine = answer.nextIncome && (
-    <p className="mt-1.5 text-sm leading-relaxed text-ink-3">
+    <p className="mt-1.5 text-sm leading-relaxed text-ink-3 short:mt-1 short:leading-normal">
       <Trans
         i18nKey="today.salaryComing"
         values={{
@@ -90,7 +95,7 @@ export function TodayScreen() {
   const firstNegative = points.find((p) => p.balance < 0);
 
   return (
-    <div className="flex flex-col gap-4 lg:gap-5">
+    <div className="flex flex-col gap-4 lg:gap-5 short:gap-4">
       <header className="flex flex-wrap items-end justify-between gap-x-8 gap-y-3">
         <div>
           <p className="text-sm text-ink-3">{longDate(view.today, locale)}</p>
@@ -105,18 +110,18 @@ export function TodayScreen() {
       </header>
 
       <TransactionDnd view={view}>
-        <div className="grid gap-4 md:grid-cols-12 lg:gap-5">
+        <div className="grid gap-4 md:grid-cols-12 lg:gap-5 short:gap-4">
           <section
             data-tour="hero"
             aria-labelledby="hero-question"
-            className={cn(card, 'flex flex-col p-5 md:col-span-5 lg:col-span-4')}
+            className={cn(card, 'flex flex-col p-5 md:col-span-5 lg:col-span-4 short:p-4')}
           >
             {answer.available >= 0 ? (
               <>
                 <h1 id="hero-question" className="text-[0.9375rem] text-ink-2">
                   {t('today.canSpend')}
                 </h1>
-                <p className="amount mt-1 font-display text-[3.1rem] leading-none font-medium tracking-tight sm:text-[3.4rem]">
+                <p className="amount mt-1 font-display text-[3.1rem] leading-none font-medium tracking-tight sm:text-[3.4rem] short:text-[2.9rem]">
                   <NumberFlow
                     className="[font-variant-numeric:proportional-nums]"
                     value={Math.floor(answer.daily / 100)}
@@ -128,7 +133,7 @@ export function TodayScreen() {
                     }}
                   />
                 </p>
-                <p className="mt-3 text-sm leading-relaxed text-ink-3">
+                <p className="mt-3 text-sm leading-relaxed text-ink-3 short:mt-2 short:leading-normal">
                   <Trans
                     i18nKey={answer.committed > 0 ? 'today.explain' : 'today.explainNone'}
                     values={moneyTags}
@@ -156,7 +161,7 @@ export function TodayScreen() {
                 {salaryLine}
               </>
             )}
-            <dl className="mt-auto grid grid-cols-2 gap-3 border-t border-rule pt-4 max-md:mt-5 md:max-lg:mt-5">
+            <dl className="mt-auto grid grid-cols-2 gap-3 border-t border-rule pt-4 max-md:mt-5 md:max-lg:mt-5 short:gap-y-2 short:pt-3">
               <Stat label={t('today.monthIn')}>
                 <Amount
                   value={month.income}
@@ -187,7 +192,10 @@ export function TodayScreen() {
           <section
             data-tour="ribbon"
             aria-labelledby="ribbon-title"
-            className={cn(card, 'min-w-0 p-5 pb-3 md:col-span-7 lg:col-span-8')}
+            className={cn(
+              card,
+              'min-w-0 p-5 pb-3 md:col-span-7 lg:col-span-8 short:p-4 short:pb-2',
+            )}
           >
             <div className="mb-1 flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
               <h2 id="ribbon-title" className="text-[0.9375rem] font-medium">
@@ -214,13 +222,13 @@ export function TodayScreen() {
           </section>
         </div>
 
-        <div className="grid gap-4 md:grid-cols-2 lg:gap-5 xl:grid-cols-3">
+        <div className="grid gap-4 md:grid-cols-2 lg:gap-5 xl:grid-cols-3 short:gap-4">
           <EntryList
             list="planned"
             title={t('today.upcoming')}
             to="/transactions?filter=planned"
-            items={upcoming.slice(0, ROWS)}
-            more={upcoming.length - ROWS}
+            items={upcoming.slice(0, rows)}
+            more={upcoming.length - rows}
             empty={t('today.noUpcoming')}
             aside={(tx) => nearDate(tx.date, view.today, locale)}
             view={view}
@@ -345,16 +353,18 @@ function AccountsCard({
 }) {
   const { t } = useTranslation();
   const accounts = view.accounts.filter((a) => !a.archived && !isDebt(a));
+  // The line for the debts is one of the rows.
+  const rows = useRows() - (owe > 0 ? 1 : 0);
   return (
     <ListCard
       title={t('today.accountsCard')}
       to="/wallet"
-      more={accounts.length - ROWS}
+      more={accounts.length - rows}
       className={className}
     >
       {/* Side by side when the card spans the width; a list when it sits in a column. */}
       <ul className="grid gap-x-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-1">
-        {accounts.slice(0, ROWS).map((a) => {
+        {accounts.slice(0, rows).map((a) => {
           const Icon = KIND_ICONS[a.kind];
           const balance = view.balances.get(a.id) ?? 0;
           return (

@@ -204,11 +204,12 @@ export function useTransactionCommands() {
     remove,
     removeMany,
     markDone,
+    label,
     move,
     planAgain,
     payFrom,
     realizePart,
-    update: actions.saveTransaction,
     updateMany,
+    change,
   };
 }

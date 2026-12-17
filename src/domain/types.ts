@@ -74,6 +74,8 @@ export interface Transaction {
   goalId?: Id;
   /** A salary only: the advances already taken off `amount` (see `advances.ts`). */
   advance?: TakenAdvance;
+  /** A payment that was put off. `interest` is the part of `amount` paid for that; it pays off no debt. */
+  postponed?: { interest: Minor };
   createdAt: string;
   updatedAt: string;
 }

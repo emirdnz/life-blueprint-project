@@ -27,7 +27,7 @@ export function accountBalances(
     else if (tx.kind === 'expense') add(tx.accountId, tx.date, -tx.amount);
     else {
       add(tx.accountId, tx.date, -tx.amount);
-      add(tx.toAccountId, tx.date, tx.amount);
+      add(tx.toAccountId, tx.date, tx.amount - (tx.postponed?.interest ?? 0));
     }
   }
   return balances;
@@ -72,6 +72,7 @@ export function periodSummary(
     if (tx.kind === 'income') income += tx.amount;
     else if (tx.kind === 'expense') expense += tx.amount;
     else if (isDebtPayment(tx, loans)) debt += tx.amount;
+    else expense += tx.postponed?.interest ?? 0;
   }
   return { income, expense, debt, net: income - expense - debt, count };
 }

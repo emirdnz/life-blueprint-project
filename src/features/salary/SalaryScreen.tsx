@@ -1,6 +1,5 @@
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { toast } from 'sonner';
 import { useLedger, useLedgerActions, type LedgerView } from '@/data/queries';
 import { isAdvance } from '@/domain/advances';
 import { monthEnd, monthStart, todayIso } from '@/domain/dates';
@@ -11,9 +10,10 @@ import { Amount } from '@/ui/Amount';
 import { AmountInput } from '@/ui/AmountInput';
 import { Button } from '@/ui/Button';
 import { Field, Input } from '@/ui/Field';
-import { longDate, shortDate, useIntlLocale, useTransactionTitle } from '@/ui/format';
+import { formatNumber, longDate, shortDate, useIntlLocale, useTransactionTitle } from '@/ui/format';
 import { Segmented } from '@/ui/Segmented';
 import { MonthNav } from '@/ui/MonthNav';
+import { useUndoToast } from '@/ui/useUndoToast';
 import { ScreenTitle } from '../shell/ScreenTitle';
 
 const PAY = /maaş|maas|salary/i;
@@ -97,8 +97,10 @@ export function SalaryScreen() {
               <section className="rounded-2xl border border-rule bg-surface p-5">
                 <dl className="grid grid-cols-2 gap-x-6 gap-y-3 text-sm">
                   <Row label={t('salary.worked')}>{summary.totals.worked}</Row>
-                  <Row label={t('salary.hours')}>{summary.totals.hours}</Row>
-                  <Row label={t('salary.overtime')}>{summary.totals.overtime}</Row>
+                  <Row label={t('salary.hours')}>{formatNumber(summary.totals.hours, locale)}</Row>
+                  <Row label={t('salary.overtime')}>
+                    {formatNumber(summary.totals.overtime, locale)}
+                  </Row>
                   <Row label={t('salary.overtimePay')}>
                     <Amount value={summary.pay.overtimePay} />
                   </Row>
@@ -163,13 +165,15 @@ const number = (raw: string): number | null => {
 function SalaryForm({ profile, onDone }: { profile?: SalaryProfile; onDone: () => void }) {
   const { t, i18n } = useTranslation();
   const actions = useLedgerActions();
+  const undoToast = useUndoToast();
+  const locale = useIntlLocale();
   const [basis, setBasis] = useState<PayBasis>(profile?.basis ?? 'monthly');
   const [rateText, setRateText] = useState(
     profile ? amountToInput(profile.rate, i18n.language) : '',
   );
   const [payday, setPayday] = useState(String(profile?.payday ?? 15));
-  const [hours, setHours] = useState(String(profile?.dailyHours ?? 7.5));
-  const [overtime, setOvertime] = useState(String(profile?.overtimeRate ?? 1.5));
+  const [hours, setHours] = useState(formatNumber(profile?.dailyHours ?? 7.5, locale));
+  const [overtime, setOvertime] = useState(formatNumber(profile?.overtimeRate ?? 1.5, locale));
   const [touched, setTouched] = useState(false);
   const rate = parseAmount(rateText);
   const day = Math.round(Number(payday));
@@ -196,7 +200,7 @@ function SalaryForm({ profile, onDone }: { profile?: SalaryProfile; onDone: () =
         updatedAt: new Date().toISOString(),
       },
     });
-    toast(t('salary.saved'));
+    undoToast(t('salary.saved'), () => actions.patchMeta(() => ({ salary: profile })));
     onDone();
   };
 

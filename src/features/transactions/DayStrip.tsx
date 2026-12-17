@@ -1,10 +1,10 @@
 import { useDroppable } from '@dnd-kit/core';
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { addDaysIso, fromIso, monthEnd } from '@/domain/dates';
 import type { IsoDate } from '@/domain/types';
 import { cn } from '@/ui/cn';
-import { formatDay, useMoney } from '@/ui/format';
+import { formatDay, useMoney, weekdayName } from '@/ui/format';
 import type { DayTotals } from './MonthCalendar';
 
 /**
@@ -27,7 +27,6 @@ export function DayStrip({
   locale: string;
 }) {
   const box = useRef<HTMLDivElement>(null);
-  const weekday = useMemo(() => new Intl.DateTimeFormat(locale, { weekday: 'short' }), [locale]);
   const days: IsoDate[] = [];
   for (let d = month, end = monthEnd(month); d <= end; d = addDaysIso(d, 1)) days.push(d);
 
@@ -49,7 +48,7 @@ export function DayStrip({
           key={day}
           day={day}
           today={today}
-          weekday={weekday.format(fromIso(day))}
+          weekday={weekdayName(day, locale)}
           totals={totals.get(day)}
           selected={selected === day}
           onSelect={onSelect}

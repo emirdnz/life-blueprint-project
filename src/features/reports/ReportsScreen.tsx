@@ -150,10 +150,13 @@ export function ReportsScreen() {
   const label = (id: string) =>
     id === 'debt'
       ? t('report.debt')
-      : id === 'other'
-        ? t('report.other')
-        : categoryLabel(view.categoryById.get(id));
-  const icon = (id: string) => (id === 'debt' ? 'debt' : view.categoryById.get(id)?.icon);
+      : id === 'interest'
+        ? t('report.interest')
+        : id === 'other'
+          ? t('report.other')
+          : categoryLabel(view.categoryById.get(id));
+  const icon = (id: string) =>
+    id === 'debt' || id === 'interest' ? 'debt' : view.categoryById.get(id)?.icon;
   const shown = report.categories.slice(0, TOP);
   const rest = report.categories.slice(TOP);
   const peak = report.peak && report.peak.out > 0 ? report.peak : undefined;

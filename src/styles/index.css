@@ -5,6 +5,12 @@
 @import '@fontsource-variable/newsreader/opsz.css';
 
 @custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
+/* A laptop window that is wide but not tall: the same cards, with less air. */
+@custom-variant short {
+  @media (min-width: 64rem) and (max-height: 47.5rem) {
+    @slot;
+  }
+}
 
 /*
  * Palette: a notebook written in blue ballpoint ("tükenmez mavisi").

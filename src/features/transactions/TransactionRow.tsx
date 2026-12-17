@@ -1,8 +1,9 @@
-import { Check } from 'lucide-react';
+import { CalendarClock, Check } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { LedgerView } from '@/data/queries';
 import { wholeAmount } from '@/domain/advances';
 import { signedAmount } from '@/domain/balances';
+import { canPostpone, interestOf } from '@/domain/postpone';
 import type { Transaction } from '@/domain/types';
 import { Amount } from '@/ui/Amount';
 import { CategoryIcon } from '@/ui/CategoryIcon';
@@ -27,7 +28,7 @@ export function TransactionRow({
   aside?: string;
 }) {
   const { t } = useTranslation();
-  const { openEdit } = useEditor();
+  const { openEdit, openPostpone } = useEditor();
   const { markDone } = useTransactionCommands();
   const title = useTransactionTitle();
   const categoryLabel = useCategoryLabel();
@@ -75,6 +76,13 @@ export function TransactionRow({
             {t('tx.lessAdvance', { amount: money(-tx.advance.amount) })}
           </span>
         )}
+        {tx.postponed && (
+          <span className="amount shrink-0 text-xs text-ink-3 max-sm:hidden">
+            {interestOf(tx) > 0
+              ? t('postpone.withInterest', { amount: money(interestOf(tx)) })
+              : t('postpone.badge')}
+          </span>
+        )}
         {overdue ? (
           <span className="shrink-0 rounded-full bg-warn-soft px-2 text-xs leading-5 text-warn">
             {t('today.overdue')}
@@ -89,6 +97,17 @@ export function TransactionRow({
           className="shrink-0 font-medium"
         />
       </button>
+      {canPostpone(tx) && (
+        <button
+          type="button"
+          onClick={() => openPostpone(tx)}
+          title={t('postpone.action')}
+          aria-label={`${t('postpone.action')}: ${name}`}
+          className="grid size-10 shrink-0 place-items-center rounded-xl text-ink-3 transition-colors hover:bg-sunken hover:text-ink sm:size-8"
+        >
+          <CalendarClock className="size-4" />
+        </button>
+      )}
       {planned && (
         <button
           type="button"

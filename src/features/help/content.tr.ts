@@ -4,6 +4,28 @@ import type { HelpContent } from './types';
 const tr: HelpContent = {
   news: [
     {
+      title: 'Kart ve kişi borcu taksitle',
+      text: 'Borcu açıp “Taksitle ödeniyor”u aç, kaç taksit olduğunu yaz. Aylık tutarı boş bırakırsan borcu program böler.',
+      examples: ['Kart 6.000 · 6 taksit → ayda 1.000'],
+    },
+    {
+      title: '“Öde” sıradaki taksiti kapatır',
+      text: 'Borçlarım’da Öde ya da Tahsil et, bekleyen taksiti ödenmiş yapar; kalan taksit sayısı bir azalır.',
+    },
+    {
+      title: 'Her şey geri alınır',
+      text: 'Hesap, kayıt, günlük, maaş ve mesai değişikliğinden sonra çıkan bildirimde “Geri al” var.',
+    },
+    {
+      title: 'Telefonda Menü',
+      text: 'Alt çubuğun sağındaki Menü bütün ekranları açar.',
+    },
+    {
+      title: 'Ödemeyi ertele',
+      text: 'Bu ay ödemeyeceksen “Ertele”ye bas: gününü seç, bankanın istediği faizi yaz. Borçlarım’da ve bekleyen her ödemede var.',
+      examples: ['Kart 10.000 + faiz 900 → gelecek ay 10.900'],
+    },
+    {
       title: 'Tutarlar yazarken ayrılıyor',
       text: 'Her para kutusunda binlikler kendiliğinden ayrılır; nokta koymana gerek yok.',
       examples: ['150000 → 150.000'],
@@ -147,12 +169,17 @@ const tr: HelpContent = {
     ],
     debts: [
       {
+        title: 'Ödemeyi ertele',
+        text: '“Ertele”: gelecek aya ya da seçtiğin güne. Faizi lira olarak yaz; ödemeye eklenir, raporda gider sayılır. Taksitte yalnız sıradaki taksit kayar.',
+        examples: ['Kart 10.000 + faiz 900 → gelecek ay 10.900'],
+      },
+      {
         title: 'Kart borcu',
         text: 'Borcu düz sayı yaz, eksiyi program koyar. Son ödeme gününü yazarsan o gün bankandan düşeceği tahmine girer.',
         examples: ['Kart · 18.750 · ayın 15’i'],
       },
       {
-        title: 'Kredi ve taksitli borç',
+        title: 'Kredi',
         text: 'Türünü “Kredi / borç” seç, aylık taksiti ve kalan sayıyı yaz. Kalan borcu ve ödeme planını program kurar.',
         examples: ['Taksit 4.250 · 18 ay → borç 76.500'],
       },
@@ -161,12 +188,17 @@ const tr: HelpContent = {
         text: 'Borca tıkla; taksit tutarını, kalan sayıyı, tarihi ya da ödeme hesabını değiştir. Ödenmişlere dokunulmaz.',
       },
       {
+        title: 'Kart ya da kişi borcu taksitle',
+        text: 'Borcu açıp “Taksitle ödeniyor”u aç, kaç taksit olduğunu yaz. Aylık tutarı boş bırakırsan borç eşit bölünür. Kartta taksit dışında kalan, son ödeme gününde ödenir.',
+        examples: ['Kart 6.000 · 6 taksit → ayda 1.000', 'Bana borçlu 3.000 · 3 taksit'],
+      },
+      {
         title: 'Kişiyle borç',
         text: 'Türünü “Kişi” seç, kimin borçlu olduğunu işaretle: Ben borçluyum ya da Bana borçlu.',
       },
       {
         title: 'Öde, Tahsil et',
-        text: 'Satırdaki düğme ödemeyi hazır açar: kartta bütün borç, kredide sıradaki taksit, kişide kalan tutar.',
+        text: 'Satırdaki düğme sıradaki ödemeyi hazır açar; kaydedince o taksit ödenmiş olur. Satırda sıradaki ödemenin günü ve kalan taksit sayısı yazar.',
       },
     ],
     salary: [
@@ -188,7 +220,10 @@ const tr: HelpContent = {
         text: 'Son maaştan sonra aldığın avanslar, beklenen ilk maaştan düşülür. Maaştan büyükse artanı sonrakine geçer.',
         examples: ['avans 5000', 'Maaş 48.000 → gelecek 43.000'],
       },
-      { title: 'Geçmiş aylar', text: 'Üstteki oklarla başka ayın hesabına bak.' },
+      {
+        title: 'Geçmiş aylar',
+        text: 'Üstteki oklarla ya da ayın adına tıklayıp seçerek başka ayın hesabına bak.',
+      },
     ],
     work: [
       {
@@ -312,11 +347,11 @@ const tr: HelpContent = {
       },
       {
         title: 'Geri al',
-        text: 'Silme ve sürüklemeden sonra çıkan bildirimde Geri al vardır.',
+        text: 'Kayıt, hesap, günlük, maaş ve mesai değişikliğinden; silme ve sürüklemeden sonra çıkan bildirimde Geri al vardır.',
       },
       {
         title: 'Telefonda',
-        text: 'Ortadaki + kayıt açar. Üstteki komut simgesi, alt çubukta olmayan ekranlara götürür.',
+        text: 'Ortadaki + kayıt açar. Sağdaki Menü bütün ekranları ve çıkışı gösterir.',
       },
       {
         title: 'Bütün cihazlarında aynı',

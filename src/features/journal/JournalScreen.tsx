@@ -1,7 +1,6 @@
 import { Check, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { toast } from 'sonner';
 import { newId, useLedger, useLedgerActions } from '@/data/queries';
 import type { IsoDate, Note } from '@/domain/types';
 import { Button } from '@/ui/Button';
@@ -9,6 +8,7 @@ import { cn } from '@/ui/cn';
 import { Input } from '@/ui/Field';
 import { longDate, shortDate, useIntlLocale } from '@/ui/format';
 import { Segmented } from '@/ui/Segmented';
+import { useUndoToast } from '@/ui/useUndoToast';
 import { ScreenTitle } from '../shell/ScreenTitle';
 
 type Tab = Note['kind'];
@@ -53,6 +53,7 @@ export function JournalScreen() {
 function NewNote({ kind, today }: { kind: Tab; today: IsoDate }) {
   const { t } = useTranslation();
   const actions = useLedgerActions();
+  const undoToast = useUndoToast();
   const [text, setText] = useState('');
   const [date, setDate] = useState(kind === 'diary' ? today : '');
 
@@ -69,6 +70,9 @@ function NewNote({ kind, today }: { kind: Tab; today: IsoDate }) {
     };
     await actions.patchMeta(({ notes = [] }) => ({ notes: [...notes, note] }));
     setText('');
+    undoToast(t('journal.added'), () =>
+      actions.patchMeta(({ notes = [] }) => ({ notes: notes.filter((n) => n.id !== note.id) })),
+    );
   };
 
   return (
@@ -104,9 +108,14 @@ function NewNote({ kind, today }: { kind: Tab; today: IsoDate }) {
 function useRemove() {
   const { t } = useTranslation();
   const actions = useLedgerActions();
-  return async (id: string) => {
-    await actions.patchMeta(({ notes = [] }) => ({ notes: notes.filter((n) => n.id !== id) }));
-    toast(t('journal.removed'));
+  const undoToast = useUndoToast();
+  return async (note: Note) => {
+    await actions.patchMeta(({ notes = [] }) => ({ notes: notes.filter((n) => n.id !== note.id) }));
+    undoToast(t('journal.removed'), () =>
+      actions.patchMeta(({ notes = [] }) => ({
+        notes: notes.some((n) => n.id === note.id) ? notes : [...notes, note],
+      })),
+    );
   };
 }
 
@@ -133,7 +142,7 @@ function Diary({ notes }: { notes: readonly Note[] }) {
                 <button
                   type="button"
                   aria-label={t('journal.remove')}
-                  onClick={() => void remove(note.id)}
+                  onClick={() => void remove(note)}
                   className="text-ink-3 opacity-60 group-hover:opacity-100 hover:text-loss"
                 >
                   <Trash2 className="size-4" />
@@ -152,11 +161,16 @@ function Plans({ notes }: { notes: readonly Note[] }) {
   const locale = useIntlLocale();
   const actions = useLedgerActions();
   const remove = useRemove();
+  const undoToast = useUndoToast();
   const toggle = async (note: Note) => {
-    const next = { ...note, done: !note.done, updatedAt: new Date().toISOString() };
-    await actions.patchMeta(({ notes: all = [] }) => ({
-      notes: all.map((n) => (n.id === note.id ? next : n)),
-    }));
+    const put = (next: Note) =>
+      actions.patchMeta(({ notes: all = [] }) => ({
+        notes: all.map((n) => (n.id === next.id ? next : n)),
+      }));
+    await put({ ...note, done: !note.done, updatedAt: new Date().toISOString() });
+    undoToast(t(note.done ? 'journal.reopened' : 'journal.finished', { text: note.text }), () =>
+      put(note),
+    );
   };
   const sorted = [...notes].sort((a, b) => a.date.localeCompare(b.date));
   return (
@@ -192,7 +206,7 @@ function Plans({ notes }: { notes: readonly Note[] }) {
                   <button
                     type="button"
                     aria-label={t('journal.remove')}
-                    onClick={() => void remove(note.id)}
+                    onClick={() => void remove(note)}
                     className="text-ink-3 opacity-60 group-hover:opacity-100 hover:text-loss"
                   >
                     <Trash2 className="size-4" />

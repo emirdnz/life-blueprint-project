@@ -1,6 +1,5 @@
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { toast } from 'sonner';
 import { useLedger, useLedgerActions } from '@/data/queries';
 import { addDaysIso, fromIso, monthEnd, monthStart, todayIso } from '@/domain/dates';
 import { workTotals } from '@/domain/salary';
@@ -8,10 +7,11 @@ import type { DayKind, IsoDate, WorkDay } from '@/domain/types';
 import { Button } from '@/ui/Button';
 import { cn } from '@/ui/cn';
 import { Field, Input } from '@/ui/Field';
-import { longDate, useIntlLocale } from '@/ui/format';
+import { formatNumber, longDate, shortDate, useIntlLocale, weekdayNames } from '@/ui/format';
 import { MonthNav } from '@/ui/MonthNav';
 import { Segmented } from '@/ui/Segmented';
 import { Sheet } from '@/ui/Sheet';
+import { useUndoToast } from '@/ui/useUndoToast';
 import { ScreenTitle } from '../shell/ScreenTitle';
 
 const KINDS: readonly DayKind[] = ['work', 'leave', 'sick', 'unpaid', 'holiday'];
@@ -38,6 +38,7 @@ export function WorkScreen() {
   const locale = useIntlLocale();
   const { view } = useLedger();
   const actions = useLedgerActions();
+  const undoToast = useUndoToast();
   const [month, setMonth] = useState(() => monthStart(view?.today ?? todayIso()));
   const [open, setOpen] = useState<IsoDate | null>(null);
   const byDate = useMemo(() => new Map(view?.workDays.map((d) => [d.date, d])), [view]);
@@ -45,8 +46,6 @@ export function WorkScreen() {
   const from = monthStart(month);
   const to = monthEnd(month);
   const totals = workTotals(view.workDays, from, to);
-  const weekday = new Intl.DateTimeFormat(locale, { weekday: 'short' });
-  const heads = Array.from({ length: 7 }, (_, i) => weekday.format(new Date(2026, 10, 30 + i)));
   const dailyHours = view.salary?.dailyHours ?? 0;
 
   const fillWeekdays = async () => {
@@ -59,11 +58,17 @@ export function WorkScreen() {
     }
     if (!added.length) return;
     await actions.patchMeta(({ workDays = [] }) => ({ workDays: [...workDays, ...added] }));
-    toast(t('work.filled', { count: added.length }));
+    undoToast(t('work.filled', { count: added.length }), () => {
+      // A day changed since then is not one of these any more.
+      const mine = new Set(added.map((d) => d.date));
+      return actions.patchMeta(({ workDays = [] }) => ({
+        workDays: workDays.filter((d) => !(mine.has(d.date) && d.updatedAt === stamp)),
+      }));
+    });
   };
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-5 lg:h-[calc(100dvh-3.5rem)] lg:gap-4">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <ScreenTitle screen="work">{t('work.title')}</ScreenTitle>
@@ -77,8 +82,8 @@ export function WorkScreen() {
           <span className="font-medium">
             {t('work.totals', {
               worked: totals.worked,
-              hours: totals.hours,
-              overtime: totals.overtime,
+              hours: formatNumber(totals.hours, locale),
+              overtime: formatNumber(totals.overtime, locale),
             })}
           </span>
           <span className="ml-3 text-ink-3">
@@ -91,15 +96,16 @@ export function WorkScreen() {
       </div>
       {!view.salary && <p className="text-sm text-ink-3">{t('work.needSalary')}</p>}
 
-      <div className="rounded-2xl border border-rule bg-surface p-3 sm:p-4">
+      {/* On a laptop the month fills what is left of the window, five weeks or six. */}
+      <div className="flex flex-col rounded-2xl border border-rule bg-surface p-3 sm:p-4 lg:min-h-0 lg:flex-1">
         <div className="grid grid-cols-7 gap-1.5 text-center text-xs text-ink-3">
-          {heads.map((h) => (
+          {weekdayNames(locale).map((h) => (
             <span key={h} className="py-1">
               {h}
             </span>
           ))}
         </div>
-        <div className="mt-1 grid grid-cols-7 gap-1.5">
+        <div className="mt-1 grid grid-cols-7 gap-1.5 lg:min-h-0 lg:flex-1 lg:auto-rows-fr">
           {monthGrid(month).map((date, i) => {
             if (!date) return <span key={`pad-${i}`} />;
             const day = byDate.get(date);
@@ -109,7 +115,7 @@ export function WorkScreen() {
                 type="button"
                 onClick={() => setOpen(date)}
                 className={cn(
-                  'flex min-h-16 flex-col items-start rounded-xl border border-rule p-1.5 text-left text-xs transition-colors hover:border-pen sm:min-h-20 sm:p-2',
+                  'flex min-h-16 flex-col items-start rounded-xl border border-rule p-1.5 text-left text-xs transition-colors hover:border-pen sm:min-h-20 sm:p-2 lg:min-h-0',
                   date === view.today && 'border-pen',
                 )}
               >
@@ -117,7 +123,10 @@ export function WorkScreen() {
                 {day && (
                   <span className={cn('mt-auto rounded-md px-1.5 py-0.5', TONE[day.kind])}>
                     {day.kind === 'work'
-                      ? `${day.hours}s${day.overtime ? ` +${day.overtime}` : ''}`
+                      ? t('work.dayHours', {
+                          hours: formatNumber(day.hours, locale),
+                          extra: day.overtime ? ` +${formatNumber(day.overtime, locale)}` : '',
+                        })
                       : t(`work.kinds.${day.kind}`)}
                   </span>
                 )}
@@ -164,11 +173,18 @@ function DayForm({
 }) {
   const { t } = useTranslation();
   const actions = useLedgerActions();
+  const undoToast = useUndoToast();
+  const locale = useIntlLocale();
   const [kind, setKind] = useState<DayKind>(day?.kind ?? 'work');
-  const [hours, setHours] = useState(String(day?.hours ?? dailyHours));
-  const [overtime, setOvertime] = useState(String(day?.overtime ?? 0));
+  const [hours, setHours] = useState(formatNumber(day?.hours ?? dailyHours, locale));
+  const [overtime, setOvertime] = useState(formatNumber(day?.overtime ?? 0, locale));
   const [note, setNote] = useState(day?.note ?? '');
 
+  /** This day as given, or empty; the other days stay as they are by then. */
+  const put = (next: WorkDay | undefined) =>
+    actions.patchMeta(({ workDays = [] }) => ({
+      workDays: [...workDays.filter((d) => d.date !== date), ...(next ? [next] : [])],
+    }));
   const save = async () => {
     const next: WorkDay = {
       date,
@@ -178,15 +194,16 @@ function DayForm({
       ...(note.trim() && { note: note.trim() }),
       updatedAt: new Date().toISOString(),
     };
-    await actions.patchMeta(({ workDays = [] }) => ({
-      workDays: [...workDays.filter((d) => d.date !== date), next],
-    }));
+    await put(next);
+    undoToast(
+      t('work.dayDone', { date: shortDate(date, locale), kind: t(`work.kinds.${kind}`) }),
+      () => put(day),
+    );
     onDone();
   };
   const clear = async () => {
-    await actions.patchMeta(({ workDays = [] }) => ({
-      workDays: workDays.filter((d) => d.date !== date),
-    }));
+    await put(undefined);
+    undoToast(t('work.cleared', { date: shortDate(date, locale) }), () => put(day));
     onDone();
   };
 

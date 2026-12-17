@@ -1,19 +1,20 @@
 import { DndContext, DragOverlay, pointerWithin, type DragEndEvent } from '@dnd-kit/core';
-import { ChevronLeft, ChevronRight, Plus, Sparkles, TriangleAlert } from 'lucide-react';
+import { ChevronRight, Plus, Sparkles, TriangleAlert } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { useLedger, useLedgerActions, type LedgerView } from '@/data/queries';
 import { budgetMonth, byUrgency, suggestBudgets, type BudgetMonth } from '@/domain/budget';
-import { addMonthsIso, daysBetween, monthEnd, monthStart, todayIso } from '@/domain/dates';
+import { daysBetween, monthEnd, monthStart, todayIso } from '@/domain/dates';
 import { goalStates } from '@/domain/goals';
 import type { Goal, Id } from '@/domain/types';
 import { Button } from '@/ui/Button';
 import { CategoryIcon } from '@/ui/CategoryIcon';
 import { cn } from '@/ui/cn';
 import { useDragSensors } from '@/ui/dnd';
-import { monthTitle, useCategoryLabel, useIntlLocale } from '@/ui/format';
+import { useCategoryLabel } from '@/ui/format';
+import { MonthNav } from '@/ui/MonthNav';
 import { ScreenTitle } from '../shell/ScreenTitle';
 import { useEditor } from '../transactions/editorContext';
 import { EnvelopeBox, UnbudgetedBox } from './EnvelopeBox';
@@ -34,7 +35,6 @@ export function BudgetScreen() {
   const { t } = useTranslation();
   const { view } = useLedger();
   const actions = useLedgerActions();
-  const locale = useIntlLocale();
   const { openNew } = useEditor();
   const sensors = useDragSensors();
   const [anchor, setAnchor] = useState(() => view?.today ?? todayIso());
@@ -100,32 +100,7 @@ export function BudgetScreen() {
         <ScreenTitle screen="budget" tour="budget">
           {t('budget.title')}
         </ScreenTitle>
-        <div className="flex items-center gap-1">
-          {!current && (
-            <Button variant="ghost" size="sm" onClick={() => setAnchor(view.today)}>
-              {t('budget.thisMonth')}
-            </Button>
-          )}
-          <Button
-            variant="ghost"
-            size="icon"
-            aria-label={t('budget.prev')}
-            onClick={() => setAnchor(addMonthsIso(month.month, -1))}
-          >
-            <ChevronLeft />
-          </Button>
-          <span className="min-w-32 text-center text-[0.9375rem] font-medium">
-            {monthTitle(month.month, locale)}
-          </span>
-          <Button
-            variant="ghost"
-            size="icon"
-            aria-label={t('budget.next')}
-            onClick={() => setAnchor(addMonthsIso(month.month, 1))}
-          >
-            <ChevronRight />
-          </Button>
-        </div>
+        <MonthNav month={month.month} onChange={setAnchor} />
       </header>
 
       <Headline month={month} view={view} current={current} onPlan={() => setPlan(true)} />

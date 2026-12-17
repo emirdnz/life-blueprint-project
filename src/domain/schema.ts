@@ -49,6 +49,7 @@ const transactionFields = z.object({
   advance: z
     .object({ amount: minor.refine((v) => v > 0), until: isoDate, over: minor.optional() })
     .optional(),
+  postponed: z.object({ interest: minor.refine((v) => v >= 0) }).optional(),
   createdAt: z.string(),
   updatedAt: z.string(),
 });

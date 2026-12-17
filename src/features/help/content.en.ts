@@ -3,6 +3,28 @@ import type { HelpContent } from './types';
 const en: HelpContent = {
   news: [
     {
+      title: 'Card and person debts in instalments',
+      text: 'Open the debt, turn on “Paid in instalments” and write how many. Leave the monthly amount empty and the debt is divided for you.',
+      examples: ['Card 600 · 6 instalments → 100 a month'],
+    },
+    {
+      title: '“Pay” settles the next instalment',
+      text: 'Pay or Collect in Debts marks the planned instalment as paid; one fewer is left.',
+    },
+    {
+      title: 'Everything can be undone',
+      text: 'After a change to an account, an entry, the journal, your pay or a work day, the message has an Undo.',
+    },
+    {
+      title: 'Menu on a phone',
+      text: 'Menu, on the right of the bottom bar, opens every screen.',
+    },
+    {
+      title: 'Postpone a payment',
+      text: 'Not paying this month? Press “Postpone”: pick the day and write the interest the bank asks for. It is in Debts and on every planned payment.',
+      examples: ['Card 1,000 + 90 interest → 1,090 next month'],
+    },
+    {
       title: 'Amounts group themselves',
       text: 'Every money field separates the thousands as you type.',
       examples: ['150000 → 150,000'],
@@ -143,12 +165,22 @@ const en: HelpContent = {
     ],
     debts: [
       {
+        title: 'Postpone a payment',
+        text: '“Postpone”: to next month or a day you pick. Write the interest as an amount; it is added to the payment and counts as spending. For a loan only the next instalment moves.',
+        examples: ['Card 1,000 + 90 interest → 1,090 next month'],
+      },
+      {
         title: 'Card debt',
         text: 'Write it as a plain number. With a payment day, the forecast takes it from your bank on that day.',
         examples: ['Card · 1,875 · the 15th'],
       },
       {
-        title: 'Loans and instalments',
+        title: 'A card or a person, in instalments',
+        text: 'Open the debt, turn on “Paid in instalments” and write how many. Leave the monthly amount empty and the debt is divided equally. On a card, what is not in the instalments is paid on the due day.',
+        examples: ['Card 600 · 6 instalments → 100 a month'],
+      },
+      {
+        title: 'Loans',
         text: 'Choose the loan kind, then write the monthly payment and how many are left. The debt and the plan follow.',
         examples: ['425 a month · 18 left → 7,650 owed'],
       },
@@ -162,7 +194,7 @@ const en: HelpContent = {
       },
       {
         title: 'Pay, Collect',
-        text: 'The button on the row opens the payment filled in: the whole card debt, the next instalment, or what the person owes.',
+        text: 'The button on the row opens the next payment filled in; saving it marks that instalment paid. The row shows when the next one falls and how many are left.',
       },
     ],
     salary: [
@@ -184,7 +216,10 @@ const en: HelpContent = {
         text: 'Advances taken since the last salary come off the next one expected. What does not fit moves to the one after.',
         examples: ['advance 500', 'Salary 4,800 → 4,300 to come'],
       },
-      { title: 'Earlier months', text: 'Use the arrows on top.' },
+      {
+        title: 'Earlier months',
+        text: 'Use the arrows on top, or click the month’s name to pick one.',
+      },
     ],
     work: [
       {
@@ -303,10 +338,13 @@ const en: HelpContent = {
         title: 'Hide amounts',
         text: 'The eye blurs every amount, for when someone else sees your screen.',
       },
-      { title: 'Undo', text: 'The message after deleting or dragging has an Undo.' },
+      {
+        title: 'Undo',
+        text: 'The message after a change to an entry, an account, the journal, your pay or a work day, and after deleting or dragging, has an Undo.',
+      },
       {
         title: 'On a phone',
-        text: 'The + in the middle adds an entry. The command icon on top leads to the screens that are not in the bottom bar.',
+        text: 'The + in the middle adds an entry. Menu on the right shows every screen and signing out.',
       },
       {
         title: 'The same on every device',

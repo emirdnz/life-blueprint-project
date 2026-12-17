@@ -30,7 +30,7 @@ const signIn = async (page: Page, name: string, password: string) => {
   await page.getByLabel('Password', { exact: true }).fill(password);
   await page.getByRole('button', { name: 'Sign in' }).click();
 };
-const inside = (page: Page) => expect(page.getByRole('link', { name: 'Budget' })).toBeVisible();
+const inside = (page: Page) => expect(page.getByRole('link', { name: 'Activity' })).toBeVisible();
 /** Coming back to the app asks the server for news; a reload is the strongest form of that. */
 const comeBack = async (page: Page, path = '/transactions') => {
   await page.goto(path);

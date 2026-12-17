@@ -63,10 +63,25 @@ export function splitPlanned(
   const amount = Math.min(Math.max(1, Math.round(part)), tx.amount);
   if (amount >= tx.amount)
     return { done: { ...tx, status: 'done', date: tx.date > today ? today : tx.date } };
+  // Interest for a postponement is paid first.
+  const interest = tx.postponed && Math.min(tx.postponed.interest, amount);
   return {
-    done: { ...tx, id: makeId(), amount, status: 'done', date: today, series: undefined },
+    done: {
+      ...tx,
+      id: makeId(),
+      amount,
+      status: 'done',
+      date: today,
+      series: undefined,
+      postponed: tx.postponed && { interest: interest! },
+    },
     // The advances of a salary were counted with the part that came in.
-    rest: { ...tx, amount: tx.amount - amount, advance: undefined },
+    rest: {
+      ...tx,
+      amount: tx.amount - amount,
+      advance: undefined,
+      postponed: tx.postponed && { interest: tx.postponed.interest - interest! },
+    },
   };
 }
 

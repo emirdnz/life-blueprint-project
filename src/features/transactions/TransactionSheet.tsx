@@ -1,4 +1,4 @@
-import { Trash2 } from 'lucide-react';
+import { CalendarClock, Trash2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { defaultAccountFor, newId, useLedger } from '@/data/queries';
@@ -6,6 +6,7 @@ import { isSalary, wholeAmount } from '@/domain/advances';
 import { FALLBACK_CATEGORY_ID } from '@/domain/categories';
 import { fromIso } from '@/domain/dates';
 import { amountToInput, parseAmount } from '@/domain/money';
+import { canPostpone, interestOf } from '@/domain/postpone';
 import { expandSeries, laterInSeries, SERIES_LIMIT, type RepeatMode } from '@/domain/series';
 import type { Account, Id, IsoDate, Minor, Transaction, TransactionKind } from '@/domain/types';
 import { AmountInput } from '@/ui/AmountInput';
@@ -16,6 +17,7 @@ import { Segmented } from '@/ui/Segmented';
 import { Sheet, sheetActions } from '@/ui/Sheet';
 import { CategoryPicker } from './CategoryPicker';
 import { debtChoiceOf } from './debtChoices';
+import { useEditor } from './editorContext';
 import { useTransactionCommands } from './useTransactionCommands';
 
 /** In the list of people: someone who is not in the ledger yet. */
@@ -70,11 +72,13 @@ function TransactionForm({
   const { view } = useLedger();
   const locale = useIntlLocale();
   const money = useMoney();
+  const { openPostpone } = useEditor();
   const {
     create,
     createSeries,
     createWithPerson,
-    update,
+    label,
+    change,
     updateMany,
     remove,
     removeMany,
@@ -179,6 +183,10 @@ function TransactionForm({
       note: form.note.trim(),
       series: transaction?.series,
       goalId: forGoal && form.goalId ? form.goalId : undefined,
+      postponed:
+        transaction?.postponed && form.kind === transaction.kind
+          ? { interest: Math.min(interestOf(transaction), amount ?? 0) }
+          : undefined,
       createdAt: transaction?.createdAt ?? stamp,
       updatedAt: stamp,
     };
@@ -228,7 +236,8 @@ function TransactionForm({
       const rest = later.slice(1).map((t) => ({
         ...t,
         kind: tx.kind,
-        amount: tx.amount,
+        // Interest for putting one occurrence off stays with that occurrence.
+        amount: tx.amount - interestOf(tx) + interestOf(t),
         accountId: tx.accountId,
         toAccountId: tx.toAccountId,
         categoryId: tx.categoryId,
@@ -237,8 +246,11 @@ function TransactionForm({
         advance: undefined,
       }));
       await updateMany([tx, ...rest], later);
-    } else if (transaction) await update(tx);
-    else if (preview.length > 1)
+    } else if (transaction) {
+      // What undo brings back is the entry as it was saved, not a draft of it being paid.
+      const before = view.transactions.find((e) => e.id === transaction.id) ?? transaction;
+      await change(tx, before, t('quick.saved', { title: label(tx) }));
+    } else if (preview.length > 1)
       await createSeries(expandSeries(tx, form.repeat, count, view.today, newId));
     else await create(tx);
     onDone();
@@ -488,14 +500,14 @@ function TransactionForm({
                       n: preview.length,
                       amount: money(preview[1]?.amount ?? 0),
                       first: shortDate(preview[0]?.date ?? form.date, locale),
-                      last: `${shortDate(preview.at(-1)?.date ?? form.date, locale)} ${preview.at(-1)?.date.slice(0, 4) ?? ''}`,
+                      last: shortDate(preview.at(-1)?.date ?? form.date, locale),
                     })}
                   </span>
                 ) : (
                   t('tx.seriesPreview', {
                     n: preview.length,
                     first: shortDate(preview[0]?.date ?? form.date, locale),
-                    last: `${shortDate(preview.at(-1)?.date ?? form.date, locale)} ${preview.at(-1)?.date.slice(0, 4) ?? ''}`,
+                    last: shortDate(preview.at(-1)?.date ?? form.date, locale),
                   })
                 )}
                 {preview.some((p) => p.date <= view.today) &&
@@ -597,6 +609,12 @@ function TransactionForm({
             }}
           >
             {t('tx.deleteLater')}
+          </Button>
+        )}
+        {transaction && canPostpone(transaction) && (
+          <Button variant="secondary" onClick={() => openPostpone(transaction)}>
+            <CalendarClock />
+            {t('postpone.action')}
           </Button>
         )}
         <Button type="submit" variant="primary" className="ml-auto min-w-32">

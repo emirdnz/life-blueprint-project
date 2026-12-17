@@ -5,14 +5,21 @@ import { useSearchParams } from 'react-router';
 import { setPreferences, usePreferences } from '@/app/preferences';
 import { useLedger, type LedgerView } from '@/data/queries';
 import { isDebtPayment } from '@/domain/balances';
-import { addMonthsIso, fromIso, monthEnd, monthKey, monthStart, todayIso } from '@/domain/dates';
+import { addMonthsIso, monthEnd, monthKey, monthStart, todayIso } from '@/domain/dates';
 import { normalize } from '@/domain/quickEntry';
 import type { Id, IsoDate, Minor, Transaction } from '@/domain/types';
 import { Amount } from '@/ui/Amount';
 import { Button } from '@/ui/Button';
 import { controlClass, Select } from '@/ui/Field';
 import { cn } from '@/ui/cn';
-import { formatDay, monthTitle, shortDate, useCategoryLabel, useIntlLocale } from '@/ui/format';
+import {
+  formatDay,
+  monthTitle,
+  shortDate,
+  useCategoryLabel,
+  useIntlLocale,
+  weekdayName,
+} from '@/ui/format';
 import { PeriodPicker } from '@/ui/PeriodPicker';
 import { Segmented } from '@/ui/Segmented';
 import { usePhone } from '@/ui/useMediaQuery';
@@ -409,11 +416,6 @@ function LedgerList({
   const locale = useIntlLocale();
   const { setNodeRef, dropClass } = useListDrop(side, view);
   const name = t(side === 'done' ? 'list.done' : 'list.toCome');
-  const weekday = useMemo(() => new Intl.DateTimeFormat(locale, { weekday: 'short' }), [locale]);
-  const short = useMemo(
-    () => new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short' }),
-    [locale],
-  );
   return (
     <section
       ref={setNodeRef}
@@ -434,11 +436,11 @@ function LedgerList({
         </p>
       </div>
       {data.items.length ? (
-        // On a laptop the page stays still: each list scrolls in its own card.
-        <ul className="-mr-2 flex flex-col pr-2 lg:min-h-0 lg:overflow-y-auto">
+        // On a laptop the page stays still: each list scrolls in its own card. `relative` keeps the
+        // hidden day names inside it; without it they made the page as long as the whole list.
+        <ul className="relative -mr-2 flex flex-col pr-2 lg:min-h-0 lg:overflow-y-auto">
           {data.items.map((tx, i) => {
             const first = data.items[i - 1]?.date !== tx.date;
-            const date = fromIso(tx.date);
             const isToday = tx.date === view.today;
             return (
               <li
@@ -456,7 +458,9 @@ function LedgerList({
                 >
                   {/* The day is written once, but every line keeps it for a screen reader. */}
                   <span className={first ? undefined : 'sr-only'}>
-                    {isToday ? t('common.today') : `${short.format(date)} ${weekday.format(date)}`}
+                    {isToday
+                      ? t('common.today')
+                      : `${shortDate(tx.date, locale, tx.date)} ${weekdayName(tx.date, locale)}`}
                   </span>
                 </span>
                 <TransactionRow

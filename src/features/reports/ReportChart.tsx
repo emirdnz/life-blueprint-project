@@ -4,7 +4,7 @@ import { fromIso } from '@/domain/dates';
 import type { Bucket, Report } from '@/domain/report';
 import type { IsoDate } from '@/domain/types';
 import { cn } from '@/ui/cn';
-import { formatDay, monthTitle, useIntlLocale, useMoney } from '@/ui/format';
+import { formatDay, monthName, monthTitle, useIntlLocale, useMoney } from '@/ui/format';
 import { useElementWidth } from '@/ui/useElementWidth';
 
 const PAD = { top: 26, bottom: 24 };
@@ -72,7 +72,7 @@ export function ReportChart({
     year ? monthTitle(b.start, locale) : formatDay(b.start, today, locale);
   const xLabel = (b: Bucket, i: number) =>
     year
-      ? new Intl.DateTimeFormat(locale, { month: 'short' }).format(fromIso(b.start))
+      ? monthName(b.start, locale, 'short')
       : i === 0 || (i + 1) % 7 === 1
         ? String(fromIso(b.start).getDate())
         : '';

@@ -23,7 +23,8 @@ export function presetRange(preset: PeriodPreset, today: IsoDate): DateRange {
     const from = addMonthsIso(monthStart(today), -1);
     return { from, to: monthEnd(from) };
   }
-  if (preset === 'thisYear') return { from: `${today.slice(0, 4)}-01-01`, to: `${today.slice(0, 4)}-12-31` };
+  if (preset === 'thisYear')
+    return { from: `${today.slice(0, 4)}-01-01`, to: `${today.slice(0, 4)}-12-31` };
   if (preset === 'last30' || preset === 'last60' || preset === 'last90') {
     const days = Number(preset.slice(4));
     return { from: addDaysIso(today, 1 - days), to: today };

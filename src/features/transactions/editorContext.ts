@@ -6,6 +6,8 @@ export interface EditorContextValue {
   /** Full form — empty, or filled from a quick entry. */
   openNew: (draft?: Partial<Draft>) => void;
   openEdit: (transaction: Transaction) => void;
+  /** Put a payment off to a later day. */
+  openPostpone: (transaction: Transaction) => void;
   /** The one-line entry in a sheet (phones, palette). */
   openQuick: () => void;
 }

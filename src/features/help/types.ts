@@ -28,4 +28,4 @@ export interface HelpContent {
 }
 
 /** The date of the last change to `news`. Raising it shows the list once more on every device. */
-export const NEWS_VERSION = '2026-12-16';
+export const NEWS_VERSION = '2026-12-17.1';

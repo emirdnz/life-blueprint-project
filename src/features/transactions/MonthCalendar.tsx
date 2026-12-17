@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { addDaysIso, fromIso, monthEnd } from '@/domain/dates';
 import type { IsoDate, Minor } from '@/domain/types';
 import { cn } from '@/ui/cn';
-import { formatDay, useMoney } from '@/ui/format';
+import { formatDay, useMoney, weekdayNames } from '@/ui/format';
 
 export interface DayTotals {
   in: Minor;
@@ -15,7 +15,6 @@ export interface DayTotals {
 }
 
 /** 2024-01-01 was a Monday: the week starts on Monday, as in ISO 8601 and in Turkey. */
-const MONDAY = new Date(2024, 0, 1);
 
 /**
  * The month as a calendar: what came in and went out on each day, plans drawn with a dashed edge.
@@ -36,10 +35,7 @@ export function MonthCalendar({
   onSelect: (day: IsoDate | null) => void;
   locale: string;
 }) {
-  const weekdays = useMemo(() => {
-    const f = new Intl.DateTimeFormat(locale, { weekday: 'short' });
-    return Array.from({ length: 7 }, (_, i) => f.format(new Date(MONDAY.getFullYear(), 0, 1 + i)));
-  }, [locale]);
+  const weekdays = weekdayNames(locale);
   const short = useMemo(() => {
     const compact = (digits: number) =>
       new Intl.NumberFormat(locale, {

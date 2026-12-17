@@ -1,5 +1,6 @@
 import { accountBalances, sumBalances } from './balances';
 import { addDaysIso, daysBetween, monthEnd } from './dates';
+import { isInstalment, sumPrincipal } from './debtPlan';
 import type { Account, Category, Id, IsoDate, Minor, Transaction } from './types';
 
 /**
@@ -24,7 +25,7 @@ export function nextDueDate(dueDay: number, today: IsoDate): IsoDate {
 /**
  * A card's current debt, as an expected payment on its due day (the month's end when none is set),
  * from the first bank or cash account. Not stored: when the person plans the payment themselves,
- * theirs is used instead.
+ * theirs is used instead. What is split into instalments is paid by those; only the rest is due.
  */
 export function cardPayments(
   accounts: readonly Account[],
@@ -35,15 +36,13 @@ export function cardPayments(
     accounts.find((a) => isSpendable(a) && a.kind === 'bank') ?? accounts.find(isSpendable);
   if (!from) return [];
   const balances = accountBalances(accounts, transactions, today);
-  const planned = new Set(
-    transactions
-      .filter((tx) => tx.status === 'planned' && tx.kind === 'transfer')
-      .map((tx) => tx.toAccountId),
-  );
+  const planned = transactions.filter((tx) => tx.status === 'planned' && tx.kind === 'transfer');
   return accounts
-    .filter((a) => a.kind === 'card' && !a.archived && !planned.has(a.id))
+    .filter((a) => a.kind === 'card' && !a.archived)
     .flatMap((card) => {
-      const owed = -(balances.get(card.id) ?? 0);
+      const payments = planned.filter((tx) => tx.toAccountId === card.id);
+      if (!payments.every(isInstalment)) return [];
+      const owed = -(balances.get(card.id) ?? 0) - sumPrincipal(payments);
       if (owed <= 0) return [];
       return [
         {

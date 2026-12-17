@@ -1,13 +1,13 @@
 import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { fromIso, monthEnd, monthStart } from '@/domain/dates';
+import { monthEnd, monthStart } from '@/domain/dates';
 import { presetRange, type DateRange, type PeriodPreset } from '@/domain/period';
 import type { IsoDate } from '@/domain/types';
 import { Button } from './Button';
 import { Field, Input } from './Field';
 import { Sheet } from './Sheet';
-import { monthTitle, useIntlLocale } from './format';
+import { monthName, monthTitle, shortDate, useIntlLocale } from './format';
 
 const presets = [
   { value: 'thisMonth', label: 'period.presets.thisMonth' },
@@ -149,21 +149,17 @@ export function PeriodPicker({
             <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
               {Array.from({ length: 12 }, (_, month) => {
                 const iso = `${year}-${String(month + 1).padStart(2, '0')}-01` as IsoDate;
-                const monthName = new Intl.DateTimeFormat(locale, { month: 'long' }).format(
-                  fromIso(iso),
-                );
-                const name = monthName.charAt(0).toLocaleUpperCase(locale) + monthName.slice(1);
                 const selected = activeMonth === monthStart(iso);
                 return (
                   <Button
                     key={month}
                     variant={selected ? 'primary' : 'secondary'}
                     size="sm"
-                    className="justify-center capitalize"
+                    className="justify-center"
                     aria-pressed={selected}
                     onClick={() => chooseMonth(month)}
                   >
-                    {name}
+                    {monthName(iso, locale)}
                   </Button>
                 );
               })}
@@ -220,17 +216,15 @@ function valueForPreset(preset: PeriodPreset, today: IsoDate): DateRange {
 function periodLabel(range: DateRange, locale: string): string {
   if (range.from === monthStart(range.from) && range.to === monthEnd(range.from))
     return monthTitle(range.from, locale);
-  if (range.from === `${range.from.slice(0, 4)}-01-01` && range.to === `${range.from.slice(0, 4)}-12-31`)
+  if (
+    range.from === `${range.from.slice(0, 4)}-01-01` &&
+    range.to === `${range.from.slice(0, 4)}-12-31`
+  )
     return range.from.slice(0, 4);
 
-  const startHasYear = range.from.slice(0, 4) !== range.to.slice(0, 4);
-  const start = new Intl.DateTimeFormat(locale, {
-    day: 'numeric',
-    month: 'short',
-    ...(startHasYear ? { year: 'numeric' } : {}),
-  }).format(fromIso(range.from));
-  const end = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', year: 'numeric' }).format(
-    fromIso(range.to),
-  );
-  return `${start} – ${end}`;
+  // The end carries the year, the start only when it is another one.
+  const year = (iso: IsoDate) => iso.slice(0, 4);
+  const day = (iso: IsoDate, withYear: boolean) =>
+    shortDate(iso, locale, iso) + (withYear ? ` ${year(iso)}` : '');
+  return `${day(range.from, year(range.from) !== year(range.to))} – ${day(range.to, true)}`;
 }
