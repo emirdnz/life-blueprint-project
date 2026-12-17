@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { accountBalances, periodSummary } from './balances';
 import { account, categories } from './fixtures';
-import { project } from './forecast';
+import { cardPayments, project } from './forecast';
 import { nextMonthFor, nextPayment, postpone, takesInterest } from './postpone';
 import { buildReport } from './report';
 import { snapshotSchema } from './schema';
@@ -107,6 +107,27 @@ describe('nextPayment', () => {
     });
     const moved = postpone(pay('card', 1_000_000), '2027-01-31', 0);
     expect(nextPayment('card', accounts, [moved], TODAY)).toEqual({ stored: true, tx: moved });
+  });
+
+  it('adds spending made after it was put off to that payment', () => {
+    const moved = postpone(pay('card', 1_000_000), '2027-01-31', 100_000);
+    const spent = pay('card', 50_000, {
+      id: 'e',
+      kind: 'expense',
+      accountId: 'card',
+      toAccountId: undefined,
+      categoryId: 'food',
+      date: TODAY,
+      status: 'done',
+    });
+    expect(cardPayments(accounts, [moved], TODAY)).toEqual([]);
+    expect(cardPayments(accounts, [moved, spent], TODAY)).toMatchObject([
+      { amount: 50_000, date: '2027-01-31', toAccountId: 'card' },
+    ]);
+  });
+
+  it('still lets a payment the person planned replace the forecast', () => {
+    expect(cardPayments(accounts, [pay('card', 300_000)], TODAY)).toEqual([]);
   });
 
   it('takes the postponed one out of this month’s forecast', () => {

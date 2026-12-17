@@ -25,7 +25,8 @@ export function nextDueDate(dueDay: number, today: IsoDate): IsoDate {
 /**
  * A card's current debt, as an expected payment on its due day (the month's end when none is set),
  * from the first bank or cash account. Not stored: when the person plans the payment themselves,
- * theirs is used instead. What is split into instalments is paid by those; only the rest is due.
+ * theirs is used instead. What is split into instalments or put off is paid by those; only the rest
+ * is due. Spending after a payment was put off is added to that payment, on its new day.
  */
 export function cardPayments(
   accounts: readonly Account[],
@@ -41,9 +42,12 @@ export function cardPayments(
     .filter((a) => a.kind === 'card' && !a.archived)
     .flatMap((card) => {
       const payments = planned.filter((tx) => tx.toAccountId === card.id);
-      if (!payments.every(isInstalment)) return [];
+      if (!payments.every((tx) => isInstalment(tx) || tx.postponed)) return [];
       const owed = -(balances.get(card.id) ?? 0) - sumPrincipal(payments);
       if (owed <= 0) return [];
+      const putOff = payments
+        .filter((tx) => tx.postponed && !isInstalment(tx))
+        .sort((a, b) => a.date.localeCompare(b.date))[0];
       return [
         {
           id: `card-due-${card.id}`,
@@ -51,7 +55,7 @@ export function cardPayments(
           amount: owed,
           accountId: from.id,
           toAccountId: card.id,
-          date: card.dueDay ? nextDueDate(card.dueDay, today) : monthEnd(today),
+          date: putOff?.date ?? (card.dueDay ? nextDueDate(card.dueDay, today) : monthEnd(today)),
           status: 'planned',
           note: card.name,
           createdAt: card.updatedAt,

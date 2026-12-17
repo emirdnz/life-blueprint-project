@@ -248,6 +248,75 @@ test('a deleted journal note comes back with Undo', async ({ page }) => {
   await expect(note).toBeVisible();
 });
 
+/** A day counted from today on this computer, as the app writes it. */
+const dayFromToday = (days: number) => {
+  const d = new Date();
+  d.setDate(d.getDate() + days);
+  return [d.getFullYear(), d.getMonth() + 1, d.getDate()]
+    .map((n) => String(n).padStart(2, '0'))
+    .join('-');
+};
+
+test('a diary note keeps its tags, the list filters by them and the week shows it', async ({
+  page,
+}) => {
+  await openDemo(page);
+  await visit(page, '/journal');
+  await page.getByPlaceholder('What happened today?').fill('Long day at the shop');
+  await page.getByRole('button', { name: 'Work', exact: true }).click();
+  await page.locator('main form button[type=submit]').click();
+  const note = page.locator('main li li', { hasText: 'Long day at the shop' });
+  await expect(note).toContainText('Work');
+  await page.getByRole('radio', { name: 'Health' }).click();
+  await expect(page.getByText('No notes with this tag.')).toBeVisible();
+  await page.getByRole('radio', { name: 'Work' }).click();
+  await expect(note).toBeVisible();
+  await page.getByRole('radio', { name: 'All' }).click();
+  await expect(note).toBeVisible();
+  await page.getByRole('radio', { name: 'Week' }).click();
+  await expect(page.locator('main ol > li', { hasText: 'Long day at the shop' })).toBeVisible();
+});
+
+test('a goal gets steps and savings, and shows on Today; each change can be undone', async ({
+  page,
+  isMobile,
+}) => {
+  await openDemo(page);
+  await visit(page, '/journal?tab=plan');
+  const form = page.locator('main form').first();
+  await form.getByPlaceholder(/Write a goal/).fill('Driving licence');
+  await form.getByLabel('Target date').fill(dayFromToday(5));
+  await form.getByLabel('Savings').selectOption({ label: 'Summer trip' });
+  await form.getByRole('button', { name: 'Add', exact: true }).click();
+  const row = page.locator('main ul > li', { hasText: 'Driving licence' });
+  await expect(row).toContainText('5 days left');
+  await expect(row).toContainText('Savings:');
+
+  await row.getByRole('button', { name: 'Details' }).click();
+  await row.getByRole('textbox', { name: 'Add step' }).fill('Sign up for lessons');
+  await row.getByRole('button', { name: 'Add step' }).click();
+  await expect(row).toContainText('0/1 steps');
+  await row.getByRole('button', { name: 'Sign up for lessons' }).click();
+  await expect(row).toContainText('1/1 steps');
+  await undo(page, 'Step done');
+  await expect(row).toContainText('0/1 steps');
+
+  await row.getByLabel('Savings').selectOption({ label: 'Not linked' });
+  await expect(row).not.toContainText('Savings:');
+  await undo(page, 'Savings unlinked');
+  await expect(row).toContainText('Savings:');
+  await expect(row).toContainText('0/1 steps');
+
+  await visit(page, '/');
+  const soon = page.getByRole('link', { name: /Goals coming up/ });
+  await expect(soon).toContainText('Driving licence');
+  await expect(soon).toContainText('5 days left');
+  // The line for the goal still leaves Today without a page scroll on a laptop.
+  const tall = () =>
+    page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight);
+  if (!isMobile) await expect.poll(tall).toBeLessThanOrEqual(0);
+});
+
 test('“What is new” shows once to someone who used the app before', async ({ page }) => {
   await openDemo(page);
   await page.evaluate(() => {

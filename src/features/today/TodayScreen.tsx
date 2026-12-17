@@ -6,6 +6,7 @@ import { useLedger, type LedgerView } from '@/data/queries';
 import { periodSummary, sumBalances } from '@/domain/balances';
 import { addDaysIso, monthEnd, monthStart } from '@/domain/dates';
 import { effectiveDate, project, safeToSpend } from '@/domain/forecast';
+import { plansDueSoon, stepProgress } from '@/domain/journal';
 import type { Account, Transaction } from '@/domain/types';
 import { KIND_ICONS } from '@/ui/accountIcons';
 import { Amount } from '@/ui/Amount';
@@ -17,6 +18,7 @@ import { QuickEntry } from '../transactions/QuickEntry';
 import { TransactionDnd } from '../transactions/TransactionDnd';
 import { useListDrop } from '../transactions/transactionDrag';
 import { TransactionRow } from '../transactions/TransactionRow';
+import { useDueLabel } from '../journal/dueLabel';
 import { HelpButton } from '../tour/HelpButton';
 import { Ribbon } from './Ribbon';
 
@@ -26,7 +28,11 @@ const card = 'rounded-2xl border border-rule bg-surface';
 function useRows(): number {
   const low = useMediaQuery('(min-width: 1024px) and (max-height: 760px)');
   const lower = useMediaQuery('(min-width: 1024px) and (max-height: 680px)');
-  return lower ? 3 : low ? 4 : 5;
+  const desktop = useMediaQuery('(min-width: 1024px)');
+  const { view } = useLedger();
+  // A goal coming up takes a line below the cards; on a laptop they give one up, so it still fits.
+  const goal = desktop && view !== undefined && plansDueSoon(view.notes, view.today).length > 0;
+  return (lower ? 3 : low ? 4 : 5) - (goal ? 1 : 0);
 }
 /** Debts live on Borçlarım: cards, loans and people. Everything else is the wallet. */
 const isDebt = (a: Account) => a.kind === 'card' || a.kind === 'loan' || a.kind === 'person';
@@ -245,7 +251,41 @@ export function TodayScreen() {
           <AccountsCard view={view} owe={owe} className="md:col-span-2 xl:col-span-1" />
         </div>
       </TransactionDnd>
+      <PlansSoon view={view} />
     </div>
+  );
+}
+
+/** The nearest goal from Günlüğüm whose target day is near or past, in one line; none, no line. */
+function PlansSoon({ view }: { view: LedgerView }) {
+  const { t } = useTranslation();
+  const due = useDueLabel();
+  const plans = plansDueSoon(view.notes, view.today);
+  const first = plans[0];
+  if (!first) return null;
+  const label = due(first, view.today);
+  const steps = stepProgress(first);
+  return (
+    <Link
+      to="/journal?tab=plan"
+      className={cn(card, 'flex min-w-0 items-center gap-3 px-4 py-3 text-sm hover:bg-sunken')}
+    >
+      <span className="shrink-0 text-[0.9375rem] font-medium">{t('today.plansSoon')}</span>
+      <span className="min-w-0 flex-1 truncate">{first.text}</span>
+      {steps.total > 0 && (
+        <span className="hidden whitespace-nowrap text-ink-3 sm:inline">
+          {t('journal.stepCount', steps)}
+        </span>
+      )}
+      <span className={cn('whitespace-nowrap', label.late ? 'text-loss' : 'text-ink-3')}>
+        {label.text}
+      </span>
+      {plans.length > 1 && (
+        <span className="font-medium whitespace-nowrap text-pen">
+          {t('today.seeMore', { count: plans.length - 1 })}
+        </span>
+      )}
+    </Link>
   );
 }
 

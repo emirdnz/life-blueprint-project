@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { MAX_STEPS } from './journal';
 import type { LedgerSnapshot } from './types';
 
 const minor = z.number().int().refine(Number.isSafeInteger);
@@ -79,6 +80,12 @@ const note = z.object({
   date: isoDate,
   text: z.string(),
   done: z.boolean().optional(),
+  tags: z.array(z.string().max(30)).max(10).optional(),
+  steps: z
+    .array(z.object({ id, text: z.string().max(200), done: z.boolean().optional() }))
+    .max(MAX_STEPS)
+    .optional(),
+  goalId: id.optional(),
   createdAt: z.string(),
   updatedAt: z.string(),
 });

@@ -136,14 +136,28 @@ export interface WorkDay {
   updatedAt: string;
 }
 
+/** One smaller step toward a plan. */
+export interface PlanStep {
+  id: Id;
+  text: string;
+  done?: boolean;
+}
+
 /** A line in the journal: what happened on a day, or a plan for life and career. */
 export interface Note {
   id: Id;
   kind: 'diary' | 'plan';
+  /** A diary note: its day. A plan: its target day. */
   date: IsoDate;
   text: string;
   /** Plans only: reached. */
   done?: boolean;
+  /** Diary only: what the note is about (keys from `NOTE_TAGS`). */
+  tags?: string[];
+  /** Plans only: the smaller steps toward it. */
+  steps?: PlanStep[];
+  /** Plans only: the savings goal in Bütçem that pays for it. */
+  goalId?: Id;
   createdAt: string;
   updatedAt: string;
 }

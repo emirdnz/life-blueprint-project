@@ -4,6 +4,23 @@ import type { HelpContent } from './types';
 const tr: HelpContent = {
   news: [
     {
+      title: 'Günlüğe etiket',
+      text: 'Notu yazarken İş, Sağlık, Aile, Para ya da Ders’i seç; listeyi etikete göre süz.',
+    },
+    {
+      title: 'Hedefe adımlar ve birikim',
+      text: 'Planlarım’da hedefin okuna bas: adım ekle, tarihini değiştir, Bütçem’deki bir birikimi bağla.',
+      examples: ['Kendi atölyemi aç · 3/5 adım · birikim %40'],
+    },
+    {
+      title: 'Hafta sayfası, Bugün’de hatırlatma',
+      text: 'Hafta, o haftanın notlarını ve hedeflerini gün gün gösterir. Tarihine 14 gün kalan hedef Bugün’de çıkar.',
+    },
+    {
+      title: 'Ertelenen karta yeni harcama',
+      text: 'Kart ödemesini erteledikten sonra karta yazdığın harcama, ertelenen ödemenin gününde beklenir.',
+    },
+    {
       title: 'Kart ve kişi borcu taksitle',
       text: 'Borcu açıp “Taksitle ödeniyor”u aç, kaç taksit olduğunu yaz. Aylık tutarı boş bırakırsan borcu program böler.',
       examples: ['Kart 6.000 · 6 taksit → ayda 1.000'],
@@ -303,13 +320,25 @@ const tr: HelpContent = {
     journal: [
       {
         title: 'Günlük',
-        text: 'O gün ne olduysa bir satır yaz. Tarihi değiştirip geçmiş günlere de yazabilirsin.',
-        examples: ['Yeni işin ilk günü'],
+        text: 'O gün ne olduysa yaz, istersen etiket seç. Tarihi değiştirip geçmiş günlere de yazabilirsin; üstteki etiketlerle süzersin.',
+        examples: ['Yeni işin ilk günü · İş'],
       },
       {
         title: 'Planlarım',
-        text: 'Hedefini ve tarihini yaz; tarihi en yakın olan üstte durur.',
-        examples: ['Ehliyet al · Mart'],
+        text: 'Hedefini ve tarihini yaz; tarihi en yakın olan üstte durur. Okuna basınca adımları, tarihi ve bağlı birikimi açarsın.',
+        examples: ['Ehliyet al · Mart · 2/4 adım'],
+      },
+      {
+        title: 'Birikim bağla',
+        text: 'Bütçem’de bir birikim hedefin varsa plana bağla; ne kadar biriktiğin planın altında görünür.',
+      },
+      {
+        title: 'Hafta',
+        text: 'Bir haftanın notları ve o hafta tarihi gelen hedefler, gün gün. Oklarla önceki ve sonraki haftaya geçersin.',
+      },
+      {
+        title: 'Hatırlatma',
+        text: 'Tarihine 14 gün kalan ya da tarihi geçen hedef Bugün ekranında çıkar.',
       },
       { title: 'Yapıldı', text: 'Planın başındaki kutuya bas; Yapıldı bölümüne iner.' },
     ],

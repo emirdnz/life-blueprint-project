@@ -3,6 +3,23 @@ import type { HelpContent } from './types';
 const en: HelpContent = {
   news: [
     {
+      title: 'Tags in the diary',
+      text: 'Pick Work, Health, Family, Money or Study as you write; filter the list by tag.',
+    },
+    {
+      title: 'Steps and savings for a goal',
+      text: 'In Plans, open a goal with its arrow: add steps, change its date, link a savings goal from Budget.',
+      examples: ['Open my own shop · 3/5 steps · savings 40%'],
+    },
+    {
+      title: 'A week page, a reminder on Today',
+      text: 'Week shows that week’s notes and goals day by day. A goal 14 days from its date shows on Today.',
+    },
+    {
+      title: 'New spending on a postponed card',
+      text: 'After you postpone a card payment, what you spend on the card is expected on the postponed payment’s day.',
+    },
+    {
       title: 'Card and person debts in instalments',
       text: 'Open the debt, turn on “Paid in instalments” and write how many. Leave the monthly amount empty and the debt is divided for you.',
       examples: ['Card 600 · 6 instalments → 100 a month'],
@@ -299,13 +316,25 @@ const en: HelpContent = {
     journal: [
       {
         title: 'Diary',
-        text: 'One line about the day. Change the date to write about an earlier one.',
-        examples: ['First day at the new job'],
+        text: 'Write about the day and pick a tag if you like. Change the date to write about an earlier one; filter with the tags above.',
+        examples: ['First day at the new job · Work'],
       },
       {
         title: 'Plans',
-        text: 'Write a goal and its date; the nearest stands first.',
-        examples: ['Driving licence · March'],
+        text: 'Write a goal and its date; the nearest stands first. Its arrow opens the steps, the date and the linked savings.',
+        examples: ['Driving licence · March · 2/4 steps'],
+      },
+      {
+        title: 'Link savings',
+        text: 'If you have a savings goal in Budget, link it to the plan; what you have saved shows under it.',
+      },
+      {
+        title: 'Week',
+        text: 'A week’s notes and the goals due that week, day by day. The arrows move to the week before or after.',
+      },
+      {
+        title: 'Reminder',
+        text: 'A goal 14 days from its date, or past it, shows on Today.',
       },
       { title: 'Done', text: 'Tick the box in front of a plan; it moves down to Done.' },
     ],
